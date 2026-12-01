@@ -40,7 +40,12 @@ Berdasarkan hasil observasi dan wawancara singkat dengan pihak Warung Sayur Cema
 * **Smart Perishable Alert & Flash Sale:** Sistem memberikan notifikasi otomatis berdasarkan umur simpan barang. Khusus produk segar (sayur/buah) yang mulai layu di sore hari (masih layak konsumsi namun tidak tahan hingga besok), sistem memicu notifikasi sekaligus opsi one-click diskon (underprice/flash sale) untuk menekan kerugian barang busuk (waste).
 * **Kategorisasi & Manajemen Barcode Dinamis:** Pengelompokan produk terstruktur (Sayur, Bumbu, Sembako/Minyak, dll.) yang dilengkapi fitur Update Product/Barcode untuk mengakomodasi barang grosir yang sering berganti kemasan atau nomor barcode dari pemasok.
 
----
+##### C. Modul Business Intelligence (BI) & Analitik Data (4 Tahap) arya
+* **Deskriptif (Apa yang terjadi?):** Dashboard interaktif menampilkan produk terlaris, evaluasi performa masing-masing kasir, analisis peak hours (jam sibuk transaksi), serta grafik pergerakan harga dan omzet (candlestick/line chart ala trading dan scatter plot korelasi harga vs volume penjualan).
+* **Diagnostik (Mengapa itu terjadi?):** Analisis penyebab fluktuasi penjualan dengan mengintegrasikan API Ramalan Cuaca (misalnya: mendeteksi apakah penurunan pembeli fisik atau lonjakan pesanan delivery berkorelasi dengan hujan deras).
+* **Prediktif (Apa yang akan terjadi?):** Peramalan (forecasting) kebutuhan stok barang untuk beberapa hari ke depan berdasarkan tren historis penjualan dan musim/cuaca agar tidak terjadi overstock atau stockout.
+* **Preskriptif (Apa yang harus dilakukan?):** Integrasi Embedded AI Assistant yang memberikan rekomendasi keputusan bisnis secara otomatis (contoh: "Besok diprediksi hujan dan stok bayam tersisa 5 kg dari batch kemarin, disarankan aktifkan promo bundling bumbu bening pukul 15.00").
+
 
 ## Auto-Deploy & Kolaborasi Tim
 
