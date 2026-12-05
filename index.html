@@ -852,17 +852,34 @@
             <!-- Charts Row -->
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
               <div class="lg:col-span-7 bg-white rounded-2xl border border-borderSoft p-5 space-y-3">
-                <div class="flex items-center justify-between">
+                <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
                   <div>
-                    <h2 class="font-editorial text-lg font-bold text-deepGreenSwatch">Tren Pendapatan & Laba Mingguan</h2>
-                    <p class="text-xs text-stone-500">Perbandingan omzet harian dan estimasi profit bersih</p>
+                    <h2 id="owner-trend-title" class="font-editorial text-lg font-bold text-deepGreenSwatch">Tren Pendapatan & Laba Mingguan</h2>
+                    <p id="owner-trend-subtitle" class="text-xs text-stone-500">Perbandingan omzet harian dan laba bersih</p>
                   </div>
-                  <div class="flex items-center gap-3 text-[11px] font-semibold">
-                    <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-leafSwatch"></span>Omzet</span>
-                    <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-deepGreenSwatch"></span>Laba</span>
+                  <div class="flex flex-wrap items-center gap-2 sm:justify-end">
+                    <label class="sr-only" for="analytics-period-mode">Mode periode</label>
+                    <select id="analytics-period-mode" onchange="handleAnalyticsPeriodChange()" class="min-h-10 rounded-xl border border-borderSoft bg-white px-3 py-2 text-xs font-bold text-deepGreenSwatch focus:outline-none focus:ring-2 focus:ring-leafSwatch">
+                      <option value="week">Per Minggu</option>
+                      <option value="month">Per Bulan</option>
+                    </select>
+                    <label class="sr-only" for="analytics-week-select">Pilih minggu</label>
+                    <select id="analytics-week-select" onchange="handleAnalyticsWeekChange()" class="min-h-10 rounded-xl border border-borderSoft bg-white px-3 py-2 text-xs font-bold text-deepGreenSwatch focus:outline-none focus:ring-2 focus:ring-leafSwatch">
+                      <option value="W4">Minggu Ini (W4)</option>
+                      <option value="W3">Minggu Lalu (W3)</option>
+                      <option value="W2">2 Minggu Lalu (W2)</option>
+                      <option value="W1">3 Minggu Lalu (W1)</option>
+                    </select>
                   </div>
                 </div>
-                <div id="owner-line-dot-chart" class="h-44 w-full"></div>
+                <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] font-semibold">
+                  <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-leafSwatch"></span>Omzet</span>
+                  <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-deepGreenSwatch"></span>Laba Bersih</span>
+                  <span id="owner-trend-summary" class="ml-auto flex flex-wrap gap-x-3 gap-y-1 text-stone-600"></span>
+                </div>
+                <div id="owner-line-dot-chart" class="w-full min-h-[220px]" aria-label="Grafik tren omzet dan laba"></div>
+                <div id="owner-line-detail" class="min-h-12 rounded-xl border border-borderSoft bg-surfaceSoft/60 px-3 py-2.5 text-xs" aria-live="polite"></div>
+                <div id="owner-week-comparison" class="text-[11px] text-stone-500" aria-live="polite"></div>
               </div>
 
               <div class="lg:col-span-5 bg-white rounded-2xl border border-borderSoft p-5 space-y-3">
@@ -871,6 +888,7 @@
                   <p class="text-xs text-stone-500">Distribusi kepadatan belanja konsumen per sesi waktu</p>
                 </div>
                 <div id="owner-peak-hours-chart" class="h-44 w-full"></div>
+                <div id="owner-peak-hours-detail" class="min-h-12 rounded-xl border border-borderSoft bg-surfaceSoft/60 px-3 py-2.5 text-xs" aria-live="polite"></div>
               </div>
             </div>
 
@@ -890,6 +908,7 @@
                 </button>
               </div>
               <div id="owner-top-products-chart" class="space-y-2.5"></div>
+              <div id="owner-top-products-detail" class="min-h-12 rounded-xl border border-borderSoft bg-surfaceSoft/60 px-3 py-2.5 text-xs" aria-live="polite"></div>
             </div>
           </section>
 
@@ -1486,23 +1505,95 @@
       { id: 'Makanan Beku', label: 'Makanan Beku', subtitle: 'Bakso, sosis, nugget', image: IMG_NUGGET },
     ];
 
-    const WEEKLY_FINANCE = [
-      { day: 'Sen', revenue: 640000, profit: 118000 },
-      { day: 'Sel', revenue: 790000, profit: 146000 },
-      { day: 'Rab', revenue: 680000, profit: 112000 },
-      { day: 'Kam', revenue: 880000, profit: 164000 },
-      { day: 'Jum', revenue: 945000, profit: 179000 },
-      { day: 'Sab', revenue: 1180000, profit: 235000 },
-      { day: 'Min', revenue: 1050000, profit: 204000 },
+    const ANALYTICS_WEEKS = {
+      W4: {
+        label: 'Minggu Ini (W4)', revenue: 1541200, expenses: 520000, profit: 1021200, margin: 24, transactions: 128,
+        days: [
+          { day: 'Sen', revenue: 195000, profit: 128000, margin: 22 }, { day: 'Sel', revenue: 218000, profit: 144000, margin: 24 },
+          { day: 'Rab', revenue: 202000, profit: 132000, margin: 23 }, { day: 'Kam', revenue: 228000, profit: 151000, margin: 25 },
+          { day: 'Jum', revenue: 234200, profit: 155200, margin: 25 }, { day: 'Sab', revenue: 252000, profit: 171000, margin: 26 },
+          { day: 'Min', revenue: 212000, profit: 140000, margin: 23 },
+        ],
+        peakHours: [24, 16, 19, 48, 21], busiestTime: '17:15',
+        products: [
+          { name: 'Mie Instan Goreng / Kuah', sold: 225, revenue: 787500, stock: 42, unit: 'pcs' },
+          { name: 'Masako Kaldu Ayam/Sapi Sachet', sold: 210, revenue: 147000, stock: 85, unit: 'sachet' },
+          { name: 'Telur Ayam Negeri', sold: 192, revenue: 537600, stock: 36, unit: 'butir' },
+          { name: 'Bumbu Racik Sachet (Ayam/Sayur)', sold: 175, revenue: 350000, stock: 54, unit: 'sachet' },
+          { name: 'Kangkung Segar', sold: 169, revenue: 422500, stock: 18, unit: 'ikat' },
+        ],
+      },
+      W3: {
+        label: 'Minggu Lalu (W3)', revenue: 1385000, expenses: 490000, profit: 895000, margin: 22, transactions: 116,
+        days: [
+          { day: 'Sen', revenue: 175000, profit: 112000, margin: 21 }, { day: 'Sel', revenue: 190000, profit: 122000, margin: 22 },
+          { day: 'Rab', revenue: 184000, profit: 118000, margin: 21 }, { day: 'Kam', revenue: 205000, profit: 134000, margin: 23 },
+          { day: 'Jum', revenue: 212000, profit: 139000, margin: 23 }, { day: 'Sab', revenue: 228000, profit: 151000, margin: 25 },
+          { day: 'Min', revenue: 196000, profit: 128000, margin: 22 },
+        ],
+        peakHours: [21, 14, 18, 43, 20], busiestTime: '17:10',
+        products: [
+          { name: 'Mie Instan Goreng / Kuah', sold: 204, revenue: 714000, stock: 58, unit: 'pcs' },
+          { name: 'Masako Kaldu Ayam/Sapi Sachet', sold: 195, revenue: 136500, stock: 92, unit: 'sachet' },
+          { name: 'Telur Ayam Negeri', sold: 178, revenue: 498400, stock: 44, unit: 'butir' },
+          { name: 'Bumbu Racik Sachet (Ayam/Sayur)', sold: 160, revenue: 320000, stock: 60, unit: 'sachet' },
+          { name: 'Kangkung Segar', sold: 154, revenue: 385000, stock: 22, unit: 'ikat' },
+        ],
+      },
+      W2: {
+        label: '2 Minggu Lalu (W2)', revenue: 1290500, expenses: 475000, profit: 815500, margin: 21, transactions: 108,
+        days: [
+          { day: 'Sen', revenue: 162000, profit: 101000, margin: 20 }, { day: 'Sel', revenue: 178000, profit: 112000, margin: 21 },
+          { day: 'Rab', revenue: 170500, profit: 106500, margin: 20 }, { day: 'Kam', revenue: 192000, profit: 122000, margin: 22 },
+          { day: 'Jum', revenue: 198000, profit: 126000, margin: 22 }, { day: 'Sab', revenue: 208000, profit: 134000, margin: 23 },
+          { day: 'Min', revenue: 182000, profit: 114000, margin: 21 },
+        ],
+        peakHours: [19, 13, 16, 40, 20], busiestTime: '17:00',
+        products: [
+          { name: 'Mie Instan Goreng / Kuah', sold: 190, revenue: 665000, stock: 65, unit: 'pcs' },
+          { name: 'Masako Kaldu Ayam/Sapi Sachet', sold: 182, revenue: 127400, stock: 100, unit: 'sachet' },
+          { name: 'Telur Ayam Negeri', sold: 165, revenue: 462000, stock: 50, unit: 'butir' },
+          { name: 'Bumbu Racik Sachet (Ayam/Sayur)', sold: 148, revenue: 296000, stock: 68, unit: 'sachet' },
+          { name: 'Kangkung Segar', sold: 140, revenue: 350000, stock: 25, unit: 'ikat' },
+        ],
+      },
+      W1: {
+        label: '3 Minggu Lalu (W1)', revenue: 1195000, expenses: 460000, profit: 735000, margin: 20, transactions: 101,
+        days: [
+          { day: 'Sen', revenue: 150000, profit: 91000, margin: 19 }, { day: 'Sel', revenue: 165000, profit: 101000, margin: 20 },
+          { day: 'Rab', revenue: 160000, profit: 97000, margin: 19 }, { day: 'Kam', revenue: 176000, profit: 109000, margin: 20 },
+          { day: 'Jum', revenue: 184000, profit: 115000, margin: 21 }, { day: 'Sab', revenue: 192000, profit: 121000, margin: 21 },
+          { day: 'Min', revenue: 168000, profit: 105000, margin: 20 },
+        ],
+        peakHours: [18, 12, 15, 36, 20], busiestTime: '16:55',
+        products: [
+          { name: 'Mie Instan Goreng / Kuah', sold: 175, revenue: 612500, stock: 70, unit: 'pcs' },
+          { name: 'Masako Kaldu Ayam/Sapi Sachet', sold: 170, revenue: 119000, stock: 105, unit: 'sachet' },
+          { name: 'Telur Ayam Negeri', sold: 152, revenue: 425600, stock: 55, unit: 'butir' },
+          { name: 'Bumbu Racik Sachet (Ayam/Sayur)', sold: 138, revenue: 276000, stock: 72, unit: 'sachet' },
+          { name: 'Kangkung Segar', sold: 130, revenue: 325000, stock: 28, unit: 'ikat' },
+        ],
+      },
+    };
+
+    const MONTHLY_FINANCE = [
+      { label: 'Jun 2026', revenue: 4320000, profit: 2680000, margin: 19 },
+      { label: 'Jul 2026', revenue: 4680000, profit: 2950000, margin: 20 },
+      { label: 'Agu 2026', revenue: 5150000, profit: 3310000, margin: 22 },
+      { label: 'Sep 2026', revenue: 4940000, profit: 3120000, margin: 21 },
+      { label: 'Okt 2026', revenue: 5580000, profit: 3620000, margin: 23 },
+      { label: 'Nov 2026', revenue: 6165700, profit: 4061700, margin: 24 },
     ];
 
-    const PEAK_HOURS_DATA = [
-      { slot: '06-09', count: 24 },
-      { slot: '09-12', count: 16 },
-      { slot: '12-15', count: 19 },
-      { slot: '16-18', count: 48 },
-      { slot: '19-21', count: 21 },
+    const ANALYTICS_PEAK_SLOTS = [
+      { slot: '06-09', estimate: '07:30' }, { slot: '09-12', estimate: '10:30' }, { slot: '12-15', estimate: '13:30' },
+      { slot: '16-18', estimate: '' }, { slot: '19-21', estimate: '20:00' },
     ];
+    let analyticsWeek = 'W4';
+    let analyticsMode = 'week';
+    let selectedTrendPoint = 0;
+    let selectedPeakHour = 3;
+    let selectedTopProduct = 0;
 
     function createInitialState() {
       return {
@@ -4375,6 +4466,198 @@
       document.getElementById('sales-breakdown-modal').classList.add('hidden');
     }
 
+    function handleAnalyticsPeriodChange() {
+      analyticsMode = document.getElementById('analytics-period-mode')?.value || 'week';
+      selectedTrendPoint = 0;
+      renderAnalyticsDashboard();
+    }
+
+    function handleAnalyticsWeekChange() {
+      analyticsWeek = document.getElementById('analytics-week-select')?.value || 'W4';
+      selectedTrendPoint = 0;
+      selectedPeakHour = 3;
+      selectedTopProduct = 0;
+      renderAnalyticsDashboard();
+    }
+
+    function selectTrendPoint(index) {
+      selectedTrendPoint = index;
+      renderAnalyticsDashboard();
+    }
+
+    function handleTrendPointKeydown(event, index) {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        selectTrendPoint(index);
+      }
+    }
+
+    function selectPeakHour(index) {
+      selectedPeakHour = index;
+      renderAnalyticsDashboard();
+    }
+
+    function selectAnalyticsProduct(index) {
+      selectedTopProduct = index;
+      renderAnalyticsDashboard();
+    }
+
+    function formatChartAmount(value) {
+      if (value >= 1000000) {
+        const amount = value / 1000000;
+        return `${Number.isInteger(amount) ? amount : amount.toFixed(1).replace('.', ',')} jt`;
+      }
+      return `${Math.round(value / 1000)} rb`;
+    }
+
+    function renderAnalyticsDashboard() {
+      const week = ANALYTICS_WEEKS[analyticsWeek] || ANALYTICS_WEEKS.W4;
+      const kpiCashIn = document.getElementById('kpi-cash-in');
+      const kpiCashOut = document.getElementById('kpi-cash-out');
+      const kpiNetPl = document.getElementById('kpi-net-pl');
+      const kpiGrossProfit = document.getElementById('kpi-gross-profit');
+      if (kpiCashIn) kpiCashIn.textContent = formatRp(week.revenue);
+      if (kpiCashOut) kpiCashOut.textContent = `Kas Keluar Operasional: ${formatRp(week.expenses)}`;
+      if (kpiNetPl) kpiNetPl.textContent = formatRp(week.profit);
+      if (kpiGrossProfit) kpiGrossProfit.textContent = `Margin rata-rata: ${week.margin}%`;
+
+      const modeSelect = document.getElementById('analytics-period-mode');
+      const weekSelect = document.getElementById('analytics-week-select');
+      if (modeSelect) modeSelect.value = analyticsMode;
+      if (weekSelect) {
+        weekSelect.value = analyticsWeek;
+        weekSelect.classList.toggle('hidden', analyticsMode === 'month');
+      }
+
+      const data = analyticsMode === 'month' ? MONTHLY_FINANCE : week.days;
+      const title = document.getElementById('owner-trend-title');
+      const subtitle = document.getElementById('owner-trend-subtitle');
+      if (title) title.textContent = `Tren Pendapatan & Laba ${analyticsMode === 'month' ? 'Bulanan' : 'Mingguan'}`;
+      if (subtitle) subtitle.textContent = analyticsMode === 'month' ? 'Jun–Nov 2026 | Pilih titik untuk melihat rincian bulan' : `${week.label} | Pilih titik untuk melihat rincian harian`;
+
+      const summary = document.getElementById('owner-trend-summary');
+      if (summary) {
+        const totals = analyticsMode === 'month'
+          ? MONTHLY_FINANCE.reduce((acc, item) => ({ revenue: acc.revenue + item.revenue, profit: acc.profit + item.profit, margin: acc.margin + item.margin }), { revenue: 0, profit: 0, margin: 0 })
+          : { revenue: week.revenue, profit: week.profit, margin: week.margin };
+        const margin = analyticsMode === 'month' ? (totals.margin / MONTHLY_FINANCE.length).toFixed(1).replace('.', ',') : String(totals.margin);
+        summary.innerHTML = `<span>Omzet <strong class="text-deepGreenSwatch">${formatRp(totals.revenue)}</strong></span><span>Laba <strong class="text-deepGreenSwatch">${formatRp(totals.profit)}</strong></span><span>Margin <strong class="text-deepGreenSwatch">${margin}%</strong></span>`;
+      }
+
+      const lineChartEl = document.getElementById('owner-line-dot-chart');
+      if (lineChartEl && data.length) {
+        selectedTrendPoint = Math.max(0, Math.min(selectedTrendPoint, data.length - 1));
+        const w = 680;
+        const h = 250;
+        const left = 62;
+        const right = 16;
+        const top = 16;
+        const bottom = 48;
+        const plotW = w - left - right;
+        const plotH = h - top - bottom;
+        const maxValue = Math.max(...data.map((item) => item.revenue));
+        const chartMax = Math.ceil(maxValue / 3 / 100000) * 300000;
+        const points = data.map((item, index) => ({
+          ...item,
+          x: left + (index * plotW) / (data.length - 1),
+          yRevenue: top + plotH - (item.revenue / chartMax) * plotH,
+          yProfit: top + plotH - (item.profit / chartMax) * plotH,
+          label: item.day || item.label,
+        }));
+        const revenuePath = points.map((point, index) => `${index ? 'L' : 'M'} ${point.x} ${point.yRevenue}`).join(' ');
+        const profitPath = points.map((point, index) => `${index ? 'L' : 'M'} ${point.x} ${point.yProfit}`).join(' ');
+        const areaPath = `${revenuePath} L ${points[points.length - 1].x} ${top + plotH} L ${points[0].x} ${top + plotH} Z`;
+        const selected = points[selectedTrendPoint];
+        lineChartEl.innerHTML = `
+          <svg viewBox="0 0 ${w} ${h}" class="w-full h-full overflow-visible" role="group" aria-label="Grafik omzet dan laba ${analyticsMode === 'month' ? 'per bulan' : 'per hari'}">
+            <defs><linearGradient id="owner-revenue-area-gradient" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="#4A8F2C" stop-opacity=".24"/><stop offset="100%" stop-color="#4A8F2C" stop-opacity=".015"/></linearGradient></defs>
+            ${[0, 1, 2, 3].map((tick) => {
+              const y = top + (plotH * tick) / 3;
+              const value = chartMax * (1 - tick / 3);
+              return `<line x1="${left}" y1="${y}" x2="${w - right}" y2="${y}" stroke="#E7E9E1" stroke-width="1"/><text x="${left - 8}" y="${y + 4}" text-anchor="end" font-size="10" fill="#78716C">${formatChartAmount(value)}</text>`;
+            }).join('')}
+            <path d="${areaPath}" fill="url(#owner-revenue-area-gradient)"/>
+            <path d="${revenuePath}" fill="none" stroke="#4A8F2C" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="${profitPath}" fill="none" stroke="#1E4D16" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+            ${points.map((point, index) => `
+              <g role="button" tabindex="0" aria-pressed="${index === selectedTrendPoint}" aria-label="${point.label}: omzet ${formatRp(point.revenue)}, laba ${formatRp(point.profit)}, margin ${point.margin}%" onclick="selectTrendPoint(${index})" onkeydown="handleTrendPointKeydown(event, ${index})" style="cursor:pointer">
+                <circle cx="${point.x}" cy="${point.yRevenue}" r="14" fill="transparent"/>
+                <circle cx="${point.x}" cy="${point.yRevenue}" r="${index === selectedTrendPoint ? 10 : 8}" fill="#FFFFFF" stroke="#DDEBD4" stroke-width="3"/>
+                <circle cx="${point.x}" cy="${point.yRevenue}" r="4.5" fill="#4A8F2C"/>
+                <circle cx="${point.x}" cy="${point.yProfit}" r="${index === selectedTrendPoint ? 8 : 6}" fill="#FFFFFF" stroke="#1E4D16" stroke-width="2.5"/>
+                <circle cx="${point.x}" cy="${point.yProfit}" r="3" fill="#1E4D16"/>
+                <text x="${point.x}" y="${h - 17}" text-anchor="middle" font-size="${analyticsMode === 'month' ? 10 : 11}" fill="#57534E">${point.label}</text>
+              </g>
+            `).join('')}
+          </svg>`;
+        const detailEl = document.getElementById('owner-line-detail');
+        if (detailEl) {
+          const period = analyticsMode === 'month' ? 'Per Bulan' : week.label;
+          detailEl.innerHTML = `<div class="flex flex-wrap items-center gap-x-4 gap-y-1"><strong class="text-deepGreenSwatch">${selected.label} · ${period}</strong><span>Omzet <b class="text-deepGreenSwatch">${formatRp(selected.revenue)}</b></span><span>Laba Bersih <b class="text-deepGreenSwatch">${formatRp(selected.profit)}</b></span><span>Margin <b class="text-deepGreenSwatch">${selected.margin}%</b></span></div>`;
+        }
+      }
+
+      const comparisonEl = document.getElementById('owner-week-comparison');
+      if (comparisonEl) {
+        if (analyticsMode === 'month') {
+          comparisonEl.textContent = 'Ringkasan bulanan Juni–November 2026.';
+        } else {
+          const previous = { W4: 'W3', W3: 'W2', W2: 'W1' }[analyticsWeek];
+          if (!previous) comparisonEl.textContent = 'Belum ada data periode sebelumnya untuk dibandingkan.';
+          else {
+            const prior = ANALYTICS_WEEKS[previous];
+            const revDiff = week.revenue - prior.revenue;
+            const profitDiff = week.profit - prior.profit;
+            const revPct = ((revDiff / prior.revenue) * 100).toFixed(1).replace('.', ',');
+            const profitPct = ((profitDiff / prior.profit) * 100).toFixed(1).replace('.', ',');
+            const signed = (value) => `${value >= 0 ? '+' : '−'}${formatRp(Math.abs(value))}`;
+            comparisonEl.innerHTML = `Dibanding ${prior.label}: Omzet <strong class="text-deepGreenSwatch">${signed(revDiff)} (${revDiff >= 0 ? '+' : ''}${revPct}%)</strong> · Laba <strong class="text-deepGreenSwatch">${signed(profitDiff)} (${profitDiff >= 0 ? '+' : ''}${profitPct}%)</strong>`;
+          }
+        }
+      }
+
+      const peakEl = document.getElementById('owner-peak-hours-chart');
+      if (peakEl) {
+        const maxCount = Math.max(...week.peakHours, 1);
+        peakEl.innerHTML = `<div class="h-full flex items-end justify-between gap-1.5 sm:gap-2 pt-4 px-1">${ANALYTICS_PEAK_SLOTS.map((slot, index) => {
+          const count = week.peakHours[index];
+          const height = Math.max(20, Math.round((count / maxCount) * 92));
+          const active = index === selectedPeakHour;
+          const isPeak = index === 3;
+          return `<button type="button" aria-pressed="${active}" aria-label="Pilih sesi ${slot.slot}, ${count} transaksi" onclick="selectPeakHour(${index})" class="flex-1 min-w-0 h-full flex flex-col items-center justify-end gap-1 rounded-xl p-1 focus:outline-none focus:ring-2 focus:ring-leafSwatch">
+            <span class="text-[10px] sm:text-[11px] font-tabular font-bold text-stone-700">${count}</span>
+            <span class="block w-full max-w-16 rounded-t-xl ${isPeak ? 'bg-lemonSwatch border border-deepGreenSwatch' : 'bg-leafSwatch/80'} ${active ? 'ring-2 ring-deepGreenSwatch ring-offset-2' : ''}" style="height:${height}px"></span>
+            <span class="text-[9px] sm:text-[10px] font-tabular text-stone-500">${slot.slot}</span>
+          </button>`;
+        }).join('')}</div>`;
+      }
+      const peakDetail = document.getElementById('owner-peak-hours-detail');
+      if (peakDetail) {
+        const slot = ANALYTICS_PEAK_SLOTS[selectedPeakHour];
+        const count = week.peakHours[selectedPeakHour];
+        const share = ((count / week.transactions) * 100).toFixed(1).replace('.', ',');
+        const estimate = selectedPeakHour === 3 ? week.busiestTime : slot.estimate;
+        peakDetail.innerHTML = `<strong class="text-deepGreenSwatch">${slot.slot}</strong> · ${count} transaksi (${share}% dari ${week.transactions}) · jam tersibuk estimasi ±${estimate}`;
+      }
+
+      const topChartEl = document.getElementById('owner-top-products-chart');
+      if (topChartEl) {
+        const products = week.products;
+        const maxSold = Math.max(...products.map((product) => product.sold), 1);
+        selectedTopProduct = Math.max(0, Math.min(selectedTopProduct, products.length - 1));
+        topChartEl.innerHTML = products.map((product, index) => `
+          <button type="button" aria-pressed="${index === selectedTopProduct}" aria-label="Pilih ${product.name}, ${product.sold} terjual" onclick="selectAnalyticsProduct(${index})" class="w-full text-left rounded-xl p-1.5 -mx-1.5 transition focus:outline-none focus:ring-2 focus:ring-leafSwatch ${index === selectedTopProduct ? 'bg-leafSwatch/10' : 'hover:bg-surfaceSoft/70'}">
+            <span class="flex justify-between gap-2 text-xs font-semibold"><span class="truncate pr-2">${product.name}</span><span class="font-tabular text-deepGreenSwatch shrink-0">${product.sold} terjual</span></span>
+            <span class="mt-1 block w-full h-2.5 rounded-full bg-surfaceSoft overflow-hidden"><span class="block h-full rounded-full bg-leafSwatch" style="width:${Math.round((product.sold / maxSold) * 100)}%"></span></span>
+          </button>`).join('');
+      }
+      const productDetail = document.getElementById('owner-top-products-detail');
+      if (productDetail) {
+        const product = week.products[selectedTopProduct];
+        productDetail.innerHTML = `<strong class="text-deepGreenSwatch">${product.name}</strong> · ${product.sold} unit terjual · omzet ${formatRp(product.revenue)} · sisa stok ${product.stock} ${product.unit}`;
+      }
+    }
+
     function renderOwnerDashboard() {
       const sections = ['ringkasan', 'produk', 'riwayat', 'pengaturan'];
       sections.forEach((s) => {
@@ -4442,93 +4725,7 @@
         }
       }
 
-      const cashIn = state.cashLedger.filter((c) => c.type === 'IN').reduce((s, c) => s + c.amount, 0);
-      const cashOut = state.cashLedger.filter((c) => c.type === 'OUT').reduce((s, c) => s + c.amount, 0);
-
-      const kpiCashIn = document.getElementById('kpi-cash-in');
-      const kpiCashOut = document.getElementById('kpi-cash-out');
-      const kpiNetPl = document.getElementById('kpi-net-pl');
-      const kpiGrossProfit = document.getElementById('kpi-gross-profit');
-
-      if (kpiCashIn) kpiCashIn.textContent = formatRp(cashIn);
-      if (kpiCashOut) kpiCashOut.textContent = `Kas Keluar Operasional: ${formatRp(cashOut)}`;
-      if (kpiNetPl) kpiNetPl.textContent = formatRp(cashIn - cashOut);
-      if (kpiGrossProfit) kpiGrossProfit.textContent = `Margin rata-rata: 24%`;
-
-      // SVG Line-and-Dot Chart
-      const lineChartEl = document.getElementById('owner-line-dot-chart');
-      if (lineChartEl) {
-        const w = 520;
-        const h = 170;
-        const maxRev = Math.max(...WEEKLY_FINANCE.map((d) => d.revenue));
-        const revPts = WEEKLY_FINANCE.map((d, i) => {
-          const x = 35 + (i * (w - 70)) / (WEEKLY_FINANCE.length - 1);
-          const y = h - 30 - (d.revenue / maxRev) * (h - 50);
-          return { x, y, label: d.day };
-        });
-        const profPts = WEEKLY_FINANCE.map((d, i) => {
-          const x = 35 + (i * (w - 70)) / (WEEKLY_FINANCE.length - 1);
-          const y = h - 30 - (d.profit / maxRev) * (h - 50);
-          return { x, y };
-        });
-        lineChartEl.innerHTML = `
-          <svg viewBox="0 0 ${w} ${h}" class="w-full h-full overflow-visible">
-            <polyline fill="none" stroke="#4A8F2C" stroke-width="3" points="${revPts.map((p) => `${p.x},${p.y}`).join(' ')}" />
-            <polyline fill="none" stroke="#1E4D16" stroke-width="2.5" stroke-dasharray="4 3" points="${profPts.map((p) => `${p.x},${p.y}`).join(' ')}" />
-            ${revPts
-              .map(
-                (p) => `
-              <circle cx="${p.x}" cy="${p.y}" r="4.5" fill="#FFD62F" stroke="#1E4D16" stroke-width="2" />
-              <text x="${p.x}" y="${h - 8}" text-anchor="middle" font-size="11" fill="#57534E">${p.label}</text>
-            `
-              )
-              .join('')}
-          </svg>
-        `;
-      }
-
-      // Top 5 Products Chart ONLY
-      const topChartEl = document.getElementById('owner-top-products-chart');
-      if (topChartEl) {
-        const sorted5 = [...state.products].sort((a, b) => b.soldCount - a.soldCount).slice(0, 5);
-        const maxSold = Math.max(...sorted5.map((s) => s.soldCount), 1);
-        topChartEl.innerHTML = sorted5
-          .map(
-            (p) => `
-            <div class="space-y-1 text-xs">
-              <div class="flex justify-between font-semibold">
-                <span class="truncate pr-2">${p.name}</span>
-                <span class="font-tabular text-deepGreenSwatch shrink-0">${p.soldCount} terjual</span>
-              </div>
-              <div class="w-full h-2.5 rounded-full bg-surfaceSoft overflow-hidden">
-                <div class="h-full rounded-full bg-leafSwatch" style="width:${Math.round((p.soldCount / maxSold) * 100)}%"></div>
-              </div>
-            </div>
-          `
-          )
-          .join('');
-      }
-
-      // Peak Hours Chart
-      const peakEl = document.getElementById('owner-peak-hours-chart');
-      if (peakEl) {
-        const maxCnt = Math.max(...PEAK_HOURS_DATA.map((d) => d.count));
-        peakEl.innerHTML = `
-          <div class="h-full flex items-end justify-between gap-3 pt-4 px-2">
-            ${PEAK_HOURS_DATA.map((d) => {
-              const pct = Math.round((d.count / maxCnt) * 100);
-              const isPeak = d.slot === '16-18';
-              return `
-                <div class="flex-1 flex flex-col items-center gap-1.5">
-                  <span class="text-[11px] font-tabular font-bold text-stone-700">${d.count}</span>
-                  <div class="w-full rounded-t-xl ${isPeak ? 'bg-lemonSwatch border border-deepGreenSwatch' : 'bg-leafSwatch/80'}" style="height:${Math.max(18, pct)}px"></div>
-                  <span class="text-[10px] font-tabular text-stone-500">${d.slot}</span>
-                </div>
-              `;
-            }).join('')}
-          </div>
-        `;
-      }
+      renderAnalyticsDashboard();
 
       // Real-Time Stock List with Restock Indicator Badges
       const stockListEl = document.getElementById('owner-realtime-stock-list');
