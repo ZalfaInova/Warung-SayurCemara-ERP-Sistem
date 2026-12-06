@@ -137,6 +137,16 @@
           <span id="top-auth-label">Login Akun</span>
         </button>
 
+        <button
+          type="button"
+          id="top-logout-btn"
+          onclick="logoutConsumer()"
+          class="hidden px-2.5 py-1 rounded-lg bg-rose-600/80 hover:bg-rose-600 text-white font-semibold transition cursor-pointer"
+          title="Keluar dari akun Konsumen & kosongkan keranjang aktif"
+        >
+          Keluar
+        </button>
+
         <div class="inline-flex rounded-lg bg-black/25 p-0.5" role="group" aria-label="Pilih Peran">
           <button
             type="button"
@@ -1228,8 +1238,28 @@
       <form onsubmit="handleRoleLoginSubmit(event)" class="space-y-3">
         <div id="auth-cust-fields" class="space-y-2.5">
           <div>
-            <label class="block text-xs font-semibold text-stone-700 mb-1">No. WhatsApp / HP</label>
-            <input type="text" id="auth-cust-phone" value="0812-3456-7890" class="w-full rounded-xl border border-borderSoft bg-surfaceSoft px-3 py-2 text-xs font-tabular" />
+            <label for="auth-cust-name" class="block text-xs font-semibold text-stone-700 mb-1">Nama Lengkap Pembeli</label>
+            <input
+              type="text"
+              id="auth-cust-name"
+              placeholder="Contoh: Alya Putri"
+              autocomplete="name"
+              class="w-full rounded-xl border border-borderSoft bg-surfaceSoft px-3 py-2 text-xs font-semibold"
+            />
+          </div>
+          <div>
+            <label for="auth-cust-phone" class="block text-xs font-semibold text-stone-700 mb-1">No. WhatsApp / HP</label>
+            <input
+              type="tel"
+              id="auth-cust-phone"
+              placeholder="0812-3456-7890 atau 62812..."
+              autocomplete="tel"
+              inputmode="numeric"
+              class="w-full rounded-xl border border-borderSoft bg-surfaceSoft px-3 py-2 text-xs font-tabular"
+            />
+            <p class="text-[10px] text-stone-500 mt-1 leading-snug">
+              Nomor HP dipakai sebagai kunci akun. Keranjang &amp; sesi disimpan terpisah untuk setiap nomor.
+            </p>
           </div>
         </div>
 
@@ -1351,6 +1381,7 @@
         <div>
           <h3 class="font-editorial text-lg font-bold text-deepGreenSwatch">Struk Digital & Status Pesanan</h3>
           <p class="text-xs text-stone-500">Pantau status pengemasan dan simpan struk digital Anda (berlaku 90 hari)</p>
+          <p id="consumer-identity-label" class="text-[11px] font-semibold text-deepGreenSwatch mt-1"></p>
         </div>
         <button type="button" onclick="closeConsumerOrdersModal()" class="p-1.5 rounded-xl hover:bg-surfaceSoft text-stone-500 cursor-pointer">✕</button>
       </div>
@@ -1625,11 +1656,16 @@
         uploadedQuickPhoto: '',
         auth: {
           customerLoggedIn: false,
+          customerName: '',
+          customerPhone: '',
+          customerPhoneDisplay: '',
           stafUnlocked: false,
           ownerUnlocked: false,
           pendingAction: null,
           selectedLoginRole: 'konsumen',
         },
+        // Keranjang terpisah per nomor HP konsumen (key = nomor ternormalisasi, 'guest' untuk tamu)
+        cartsByPhone: {},
 
         products: [
           // ==================== BUMBU DAPUR ====================
@@ -2624,12 +2660,38 @@
         if (raw) {
           const parsed = JSON.parse(raw);
           const init = createInitialState();
-          return {
+          const merged = {
             ...init,
             ...parsed,
             auth: { ...init.auth, ...(parsed.auth || {}) },
             passwords: { ...init.passwords, ...(parsed.passwords || {}) },
+            cartsByPhone: { ...(parsed.cartsByPhone || {}) },
           };
+
+          // Migrasi data lama: keranjang tunggal -> keranjang per nomor HP
+          if (!parsed.cartsByPhone) {
+            const legacyKey =
+              merged.auth.customerLoggedIn && merged.auth.customerPhone ? merged.auth.customerPhone : 'guest';
+            merged.cartsByPhone[legacyKey] = Array.isArray(parsed.cart) ? parsed.cart.slice() : [];
+          }
+
+          // Sesi lama tanpa nomor HP tidak bisa dipetakan ke keranjang -> paksa login ulang
+          if (merged.auth.customerLoggedIn && !merged.auth.customerPhone) {
+            merged.auth.customerLoggedIn = false;
+            merged.auth.customerName = '';
+            merged.auth.customerPhone = '';
+            merged.auth.customerPhoneDisplay = '';
+          }
+
+          // Keranjang aktif selalu diturunkan dari keranjang milik nomor HP yang sedang login
+          const activeKey =
+            merged.auth.customerLoggedIn && merged.auth.customerPhone ? merged.auth.customerPhone : 'guest';
+          merged.cart = (merged.cartsByPhone[activeKey] || []).map((item) => ({
+            productId: item.productId,
+            qty: Number(item.qty) || 0,
+          }));
+
+          return merged;
         }
       } catch (e) {
         console.warn('Fallback to initial state:', e);
@@ -2695,6 +2757,10 @@
     function applyRemoteState(remote) {
       const localAuth = state.auth;
       const localRole = state.currentRole;
+      // Keranjang bersifat lokal per perangkat & per nomor HP: jangan ditimpa data cloud.
+      const localCart = state.cart;
+      const localCartsByPhone = state.cartsByPhone;
+      const localQrisProof = state.qrisProofName;
       const init = createInitialState();
       state = {
         ...init,
@@ -2704,6 +2770,9 @@
       };
       // Peran & status login tetap milik perangkat ini, tidak ditimpa data cloud.
       state.currentRole = localRole;
+      state.cart = Array.isArray(localCart) ? localCart : [];
+      state.cartsByPhone = localCartsByPhone || {};
+      state.qrisProofName = localQrisProof || '';
       try {
         localStorage.setItem('warung_cemara_v3_state', JSON.stringify(state));
       } catch (e) {
@@ -2722,6 +2791,10 @@
         payload = { ...payload };
         delete payload.auth;
         delete payload.currentRole;
+        // Keranjang konsumen bersifat lokal (per nomor HP di perangkat ini), tidak disinkronkan ke cloud.
+        delete payload.cart;
+        delete payload.cartsByPhone;
+        delete payload.qrisProofName;
         const res = await fetch('/api/state', {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
@@ -2803,7 +2876,7 @@
       localStorage.removeItem('warung_cemara_v3_state');
       state = createInitialState();
       saveState();
-      renderAll();
+      applyRoleView(state.currentRole || 'konsumen');
       showToast('Data Warung Sayur Cemara berhasil direset.', 'success');
     }
 
@@ -2819,6 +2892,74 @@
       const now = new Date();
       const pad = (n) => String(n).padStart(2, '0');
       return `${pad(now.getDate())}-${pad(now.getMonth() + 1)}-${now.getFullYear()} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+    }
+
+    // =========================================================================
+    // IDENTITAS KONSUMEN (NOMOR HP) & KERANJANG TERISOLASI PER NOMOR
+    // =========================================================================
+    // Normalisasi nomor HP ke format konsisten: hanya digit, diawali kode negara 62.
+    // Contoh: "0812-3456-7890" / "+62 812 3456 7890" / "62812..." -> "6281234567890"
+    function normalizePhone(raw) {
+      const digits = String(raw || '').replace(/\D/g, '');
+      if (!digits) return '';
+      if (digits.startsWith('62')) return digits;
+      if (digits.startsWith('0')) return '62' + digits.slice(1);
+      if (digits.startsWith('8')) return '62' + digits;
+      return digits;
+    }
+
+    function isValidPhone(raw) {
+      const norm = normalizePhone(raw);
+      return /^62\d{8,13}$/.test(norm);
+    }
+
+    function formatPhoneDisplay(normalized) {
+      const digits = String(normalized || '').replace(/\D/g, '');
+      if (!digits) return '-';
+      const local = digits.startsWith('62') ? digits.slice(2) : digits;
+      const chunks = local.match(/\d{1,4}/g) || [];
+      return `+62 ${chunks.join('-')}`;
+    }
+
+    function activeCartKey() {
+      return state.auth.customerLoggedIn && state.auth.customerPhone ? state.auth.customerPhone : 'guest';
+    }
+
+    // Simpan keranjang aktif ke bucket milik nomor HP yang sedang login
+    function persistActiveCart() {
+      if (!state.cartsByPhone) state.cartsByPhone = {};
+      state.cartsByPhone[activeCartKey()] = (state.cart || []).map((item) => ({
+        productId: item.productId,
+        qty: Number(item.qty) || 0,
+      }));
+    }
+
+    // Muat keranjang khusus satu nomor HP (kosong jika belum pernah ada)
+    function loadCartForKey(key) {
+      state.cart = ((state.cartsByPhone || {})[key] || []).map((item) => ({
+        productId: item.productId,
+        qty: Number(item.qty) || 0,
+      }));
+    }
+
+    function hasSavedCartFor(key) {
+      return Object.prototype.hasOwnProperty.call(state.cartsByPhone || {}, key);
+    }
+
+    // Bersihkan state keranjang aktif di memori + UI (dipakai saat ganti nomor HP / logout)
+    function clearActiveCartMemory() {
+      state.cart = [];
+      state.qrisProofName = '';
+      const preview = document.getElementById('qris-proof-preview');
+      if (preview) preview.classList.add('hidden');
+      const fileInput = document.getElementById('qris-proof-file');
+      if (fileInput) fileInput.value = '';
+    }
+
+    function syncConsumerCartUI() {
+      updateConsumerCartBadges();
+      const drawer = document.getElementById('cart-modal');
+      if (drawer && !drawer.classList.contains('hidden')) renderConsumerCartItems();
     }
 
     function formatRp(num) {
@@ -2927,13 +3068,17 @@
 
       const roleLabel = document.getElementById('active-role-label');
       const authLabel = document.getElementById('top-auth-label');
+      const logoutBtn = document.getElementById('top-logout-btn');
+      if (logoutBtn) logoutBtn.classList.toggle('hidden', !(state.auth.customerLoggedIn && role === 'konsumen'));
       if (role === 'konsumen') {
         if (roleLabel) {
-          roleLabel.textContent = state.auth.customerLoggedIn ? 'Konsumen' : 'Konsumen (Tamu)';
+          roleLabel.textContent = state.auth.customerLoggedIn
+            ? `Konsumen (${state.auth.customerName})`
+            : 'Konsumen (Tamu)';
         }
         if (authLabel) {
           authLabel.textContent = state.auth.customerLoggedIn
-            ? 'Akun Konsumen Aktif'
+            ? `Halo, ${state.auth.customerName}`
             : 'Login Konsumen / Staf / Owner';
         }
       } else if (role === 'kasir') {
@@ -2949,6 +3094,11 @@
 
     function openLoginModal(targetRole = 'konsumen') {
       const roleToSelect = targetRole === 'all' ? 'konsumen' : targetRole;
+      // Prefill identitas aktif agar konsumen bisa konfirmasi/ganti nomor HP dengan jelas
+      const nameEl = document.getElementById('auth-cust-name');
+      const phoneEl = document.getElementById('auth-cust-phone');
+      if (nameEl && state.auth.customerLoggedIn) nameEl.value = state.auth.customerName || '';
+      if (phoneEl && state.auth.customerLoggedIn) phoneEl.value = state.auth.customerPhoneDisplay || '';
       selectAuthRole(roleToSelect);
       document.getElementById('login-modal').classList.remove('hidden');
     }
@@ -2991,11 +3141,61 @@
       const role = state.auth.selectedLoginRole || 'konsumen';
 
       if (role === 'konsumen') {
+        const nameEl = document.getElementById('auth-cust-name');
+        const phoneEl = document.getElementById('auth-cust-phone');
+        const name = (nameEl?.value || '').trim();
+        const phoneRaw = (phoneEl?.value || '').trim();
+        const phone = normalizePhone(phoneRaw);
+
+        // Validasi: nama & nomor HP wajib valid sebelum sesi/keranjang dimuat
+        if (name.length < 2) {
+          showToast('Nama lengkap wajib diisi minimal 2 karakter.', 'error');
+          nameEl?.focus();
+          return;
+        }
+        if (!isValidPhone(phoneRaw)) {
+          showToast('Nomor WhatsApp/HP tidak valid. Contoh: 0812-3456-7890.', 'error');
+          phoneEl?.focus();
+          return;
+        }
+
+        const prevKey = activeCartKey();
+        const phoneChanged = !state.auth.customerLoggedIn || state.auth.customerPhone !== phone;
+
+        // Simpan dulu keranjang pemilik sesi sebelumnya (jika ada)
+        if (state.auth.customerLoggedIn && state.auth.customerPhone) {
+          persistActiveCart();
+        }
+        const guestCartSnapshot = (state.cartsByPhone?.guest || []).map((item) => ({ ...item }));
+
         state.auth.customerLoggedIn = true;
+        state.auth.customerName = name;
+        state.auth.customerPhone = phone;
+        state.auth.customerPhoneDisplay = formatPhoneDisplay(phone);
+        if (phoneEl) phoneEl.value = state.auth.customerPhoneDisplay;
+
+        if (phoneChanged) {
+          // Reset/bersihkan keranjang aktif di memori & UI sebelum memuat keranjang nomor baru
+          clearActiveCartMemory();
+          // Keranjang tamu (belanja sebelum login) hanya diadopsi jika nomor ini belum punya keranjang
+          if (!hasSavedCartFor(phone) && guestCartSnapshot.length > 0) {
+            state.cartsByPhone[phone] = guestCartSnapshot;
+          }
+          // Cegah keranjang tamu "bocor" ke akun lain pada pergantian akun berikutnya
+          delete state.cartsByPhone.guest;
+          // Muat keranjang khusus nomor HP ini (kosong jika belum ada)
+          loadCartForKey(phone);
+        }
+
+        persistActiveCart();
         saveState();
+        syncConsumerCartUI();
         closeLoginModal();
         applyRoleView('konsumen');
-        showToast('Anda sudah login sebagai Konsumen.', 'success');
+        showToast(
+          `Selamat datang, ${name}! Sesi & keranjang untuk ${state.auth.customerPhoneDisplay} berhasil dimuat.`,
+          'success'
+        );
 
         const pending = state.auth.pendingAction;
         state.auth.pendingAction = null;
@@ -3032,6 +3232,34 @@
         applyRoleView('owner');
         showToast('Login Owner berhasil.', 'success');
       }
+    }
+
+    // Logout Konsumen: simpan keranjang nomor ini, lalu kosongkan keranjang aktif
+    function logoutConsumer() {
+      if (!state.auth.customerLoggedIn) return;
+      const who = state.auth.customerName || 'Konsumen';
+      persistActiveCart();
+      clearActiveCartMemory();
+      delete state.cartsByPhone.guest;
+
+      state.auth.customerLoggedIn = false;
+      state.auth.customerName = '';
+      state.auth.customerPhone = '';
+      state.auth.customerPhoneDisplay = '';
+      state.auth.pendingAction = null;
+
+      const nameEl = document.getElementById('auth-cust-name');
+      const phoneEl = document.getElementById('auth-cust-phone');
+      if (nameEl) nameEl.value = '';
+      if (phoneEl) phoneEl.value = '';
+
+      saveState();
+      closeCartDrawer();
+      closeConsumerOrdersModal();
+      closeReceiptModal();
+      syncConsumerCartUI();
+      applyRoleView('konsumen');
+      showToast(`Anda (${who}) telah keluar. Keranjang aktif dikosongkan.`, 'info');
     }
 
     // =========================================================================
@@ -3427,8 +3655,9 @@
       } else {
         state.cart.push({ productId: p.id, qty });
       }
+      persistActiveCart();
       saveState();
-      updateConsumerCartBadges();
+      syncConsumerCartUI();
       showToast(`${p.name} ditambahkan ke keranjang.`, 'success');
     }
 
@@ -3510,6 +3739,7 @@
 
     function removeConsumerCartItem(index) {
       state.cart.splice(index, 1);
+      persistActiveCart();
       saveState();
       renderConsumerCartItems();
     }
@@ -3569,6 +3799,9 @@
       const newOrder = {
         id: txId,
         date: getFormattedDateTime(),
+        customerName: state.auth.customerName || 'Pelanggan Online',
+        customerPhone: state.auth.customerPhone || '',
+        orderType: 'online',
         channel: 'Online',
         delivery,
         timeslot,
@@ -3582,12 +3815,16 @@
       };
 
       state.orders.unshift(newOrder);
+      // Keranjang nomor HP ini dikosongkan setelah pesanan terkirim
       state.cart = [];
+      if (state.auth.customerPhone) delete state.cartsByPhone[state.auth.customerPhone];
       state.qrisProofName = '';
       const preview = document.getElementById('qris-proof-preview');
       if (preview) preview.classList.add('hidden');
+      const qrisInput = document.getElementById('qris-proof-file');
+      if (qrisInput) qrisInput.value = '';
       saveState();
-      updateConsumerCartBadges();
+      syncConsumerCartUI();
       closeCartDrawer();
       renderAll();
 
@@ -3749,8 +3986,23 @@
         return;
       }
       const listEl = document.getElementById('consumer-orders-list');
+      const identityEl = document.getElementById('consumer-identity-label');
+      if (identityEl) {
+        identityEl.textContent = `Sesi aktif: ${state.auth.customerName} · ${state.auth.customerPhoneDisplay}`;
+      }
+      // Hanya tampilkan pesanan ONLINE milik nomor HP yang sedang login (transaksi POS kasir tidak ikut)
+      const myPhone = state.auth.customerPhone || '';
+      const myOrders = state.orders.filter((o) => {
+        const isOnlineOrder =
+          String(o.orderType || '').toLowerCase() === 'online' ||
+          (!o.orderType && String(o.channel || '').toLowerCase() === 'online');
+        return isOnlineOrder && (o.customerPhone || '') === myPhone;
+      });
       if (listEl) {
-        listEl.innerHTML = state.orders
+        if (myOrders.length === 0) {
+          listEl.innerHTML = `<div class="py-6 text-center text-xs text-stone-500">Belum ada pesanan online untuk nomor HP ini.</div>`;
+        } else {
+          listEl.innerHTML = myOrders
           .map((ord) => {
             return `
               <div class="p-4 rounded-2xl border ${
@@ -3772,6 +4024,7 @@
             `;
           })
           .join('');
+        }
       }
       document.getElementById('consumer-orders-modal').classList.remove('hidden');
     }
@@ -3783,6 +4036,15 @@
     function openReceiptModal(orderId) {
       const ord = state.orders.find((o) => o.id === orderId);
       if (!ord) return;
+
+      // Bedakan transaksi online (belanja web) vs offline (POS kasir) secara eksplisit
+      const isOnline =
+        String(ord.orderType || '').toLowerCase() === 'online' ||
+        (!ord.orderType && String(ord.channel || '').toLowerCase() === 'online');
+      const receiptCustomerName = String(
+        ord.customerName || (isOnline ? 'PELANGGAN ONLINE' : 'TRANSAKSI KASIR POS')
+      ).toUpperCase();
+      const receiptCustomerPhone = isOnline && ord.customerPhone ? formatPhoneDisplay(ord.customerPhone) : '';
 
       const fmtNum = (n) => Math.round(Number(n) || 0).toLocaleString('id-ID');
       let totalNormal = 0;
@@ -3825,6 +4087,13 @@
             Jl. Banjarsari, Tembalang, Kec. Tembalang, Kota Semarang, Jawa Tengah<br/>
             SEGAR · LENGKAP · HEMAT
           </div>
+          ${
+            isOnline
+              ? `<div class="mt-1.5 inline-block px-2 py-0.5 border border-dashed border-deepGreenSwatch text-deepGreenSwatch bg-lemonSwatch/40 font-sans font-extrabold text-[10px] tracking-widest rounded">
+                   PESANAN ONLINE · SELF PICK-UP
+                 </div>`
+              : ''
+          }
         </div>
 
         <div class="border-t border-b border-dashed border-stone-400 py-1.5 my-1.5 flex justify-between text-[10px] text-stone-700">
@@ -3862,17 +4131,16 @@
             <span>Kembalian</span>
             <span>0</span>
           </div>
-          <div class="flex justify-between">
-            <span>Kembalian</span>
-            <span>0</span>
-          </div>
         </div>
 
         <div class="border-t border-dashed border-stone-400 mt-2.5 pt-2 text-center text-[10px] text-stone-700 space-y-1">
           <div>Tgl. ${ord.date} V.2026.11</div>
+          <div class="font-bold">PELANGGAN : ${receiptCustomerName}</div>
+          ${isOnline && receiptCustomerPhone ? `<div class="font-tabular">NO. HP : ${receiptCustomerPhone}</div>` : ''}
           <div class="border-t border-b border-dashed border-stone-300 py-1 my-1 text-stone-600">
             METODE : ${String(ord.delivery || 'AMBIL DI TOKO').toUpperCase()}${ord.timeslot ? ` (${ord.timeslot})` : ''}
           </div>
+          ${isOnline ? `<div class="font-bold text-deepGreenSwatch">CHANNEL : ONLINE (WEB)</div>` : ''}
           <div class="text-amber-900 font-bold">
             STRUK DIGITAL BERLAKU SELAMA 90 HARI<br/>
             SEJAK TANGGAL TRANSAKSI DITERBITKAN
@@ -4363,6 +4631,9 @@
       const order = {
         id: txId,
         date: getFormattedDateTime(),
+        customerName: 'Transaksi Kasir POS',
+        customerPhone: '',
+        orderType: 'offline',
         channel: 'Kasir Toko',
         delivery: 'Kasir Toko',
         timeslot: '',
@@ -4380,6 +4651,8 @@
       state.posCart = [];
       saveState();
       renderAll();
+      // Tampilkan struk offline (struktur & tampilan tetap sama seperti sebelumnya)
+      openReceiptModal(order.id);
       showToast(`Transaksi ${order.id} tersimpan ke Riwayat Transaksi Owner!`, 'success');
     }
 
