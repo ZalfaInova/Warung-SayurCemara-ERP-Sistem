@@ -93,6 +93,8 @@ Keduanya tetap memicu auto-deploy Cloudflare setelah perubahan masuk ke `main`.
 
 Produk, harga, stok, foto, deskripsi, diskon On Sale, dan password bisa diubah dari dashboard **Owner** atau **Staf** di website. Data disimpan di Cloudflare D1 dan tersinkron otomatis ke semua perangkat (autosave ±0,7 detik, polling ±20 detik), jadi tidak perlu mengubah kode atau deploy ulang.
 
+Foto produk yang diunggah lewat **Edit Katalog (Staf)** otomatis dikompres di browser, disimpan di tabel D1 `product_images`, dan URL-nya disimpan di state. Karena itu foto tetap ada setelah refresh dan tidak membengkakkan payload state.
+
 ### Cek sintaks sebelum push (opsional)
 
 Jalankan perintah berikut dari root repository untuk memastikan JavaScript di `index.html` tidak error:

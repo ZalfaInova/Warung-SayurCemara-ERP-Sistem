@@ -1413,6 +1413,7 @@
             onchange="previewCustomProductPhotoFile(event)"
             class="block w-full text-xs text-stone-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-lemonSwatch file:text-deepGreenSwatch cursor-pointer"
           />
+          <p class="text-[10px] text-stone-400 mt-1">Foto otomatis dikompres & disimpan ke database, jadi tetap ada setelah refresh.</p>
         </div>
 
         <div>
@@ -1443,7 +1444,12 @@
         <button type="button" onclick="closeEditPhotoModal()" class="flex-1 py-2.5 rounded-2xl border border-borderSoft text-xs font-bold text-stone-700 hover:bg-surfaceSoft cursor-pointer">
           Batal
         </button>
-        <button type="button" onclick="saveEditedProductPhoto()" class="flex-1 py-2.5 rounded-2xl bg-deepGreenSwatch hover:bg-leafSwatch text-white text-xs font-bold cursor-pointer">
+        <button
+          type="button"
+          id="edit-photo-save-btn"
+          onclick="saveEditedProductPhoto()"
+          class="flex-1 py-2.5 rounded-2xl bg-deepGreenSwatch hover:bg-leafSwatch text-white text-xs font-bold cursor-pointer disabled:opacity-60 disabled:cursor-wait"
+        >
           Simpan Perubahan
         </button>
       </div>
@@ -2505,6 +2511,7 @@
     let state = loadState();
     let editingPhotoProductId = null;
     let pendingEditedPhotoData = '';
+    let photoUploadBusy = false;
     let ownerNewProdPhotoData = '';
     let activeCameraStream = null;
 
@@ -3123,12 +3130,22 @@
     function previewCustomProductPhotoFile(e) {
       const file = e.target.files?.[0];
       if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        pendingEditedPhotoData = reader.result;
-        document.getElementById('edit-photo-preview-img').src = pendingEditedPhotoData;
-      };
-      reader.readAsDataURL(file);
+      const preview = document.getElementById('edit-photo-preview-img');
+      if (preview) preview.style.opacity = '0.45';
+      compressImageFile(file)
+        .then((dataUrl) => {
+          pendingEditedPhotoData = dataUrl;
+          if (preview) {
+            preview.src = dataUrl;
+            preview.style.opacity = '1';
+          }
+          showToast('Foto siap disimpan. Klik "Simpan Perubahan".', 'info');
+        })
+        .catch((err) => {
+          if (preview) preview.style.opacity = '1';
+          e.target.value = '';
+          showToast(err.message || 'Gagal membaca file gambar.', 'error');
+        });
     }
 
     function previewCustomProductPhotoUrl(url) {
@@ -3138,18 +3155,95 @@
       document.getElementById('edit-photo-preview-img').src = trimmed;
     }
 
-    function saveEditedProductPhoto() {
-      if (!editingPhotoProductId) return;
+    // Kompres foto di browser supaya ukurannya kecil dan aman disimpan di D1.
+    function compressImageFile(file, maxDimension = 900, quality = 0.72) {
+      return new Promise((resolve, reject) => {
+        if (!file || !file.type.startsWith('image/')) {
+          reject(new Error('File yang dipilih bukan gambar.'));
+          return;
+        }
+        const objectUrl = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = () => {
+          URL.revokeObjectURL(objectUrl);
+          try {
+            const scale = Math.min(1, maxDimension / Math.max(img.width, img.height));
+            const width = Math.max(1, Math.round(img.width * scale));
+            const height = Math.max(1, Math.round(img.height * scale));
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, width, height);
+            ctx.drawImage(img, 0, 0, width, height);
+            let dataUrl = canvas.toDataURL('image/webp', quality);
+            if (!dataUrl.startsWith('data:image/webp')) {
+              dataUrl = canvas.toDataURL('image/jpeg', quality);
+            }
+            resolve(dataUrl);
+          } catch (err) {
+            reject(new Error('Gambar gagal diproses. Coba file lain.'));
+          }
+        };
+        img.onerror = () => {
+          URL.revokeObjectURL(objectUrl);
+          reject(new Error('Gambar tidak bisa dibaca browser. Gunakan JPG/PNG/WebP.'));
+        };
+        img.src = objectUrl;
+      });
+    }
+
+    async function uploadProductImage(productId, dataUrl) {
+      const res = await fetch('/api/product-image', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ product_id: productId, data_url: dataUrl }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error || `Gagal menyimpan foto (HTTP ${res.status}).`);
+      }
+      return data.url;
+    }
+
+    async function saveEditedProductPhoto() {
+      if (!editingPhotoProductId || photoUploadBusy) return;
       const p = state.products.find((item) => item.id === editingPhotoProductId);
+      if (!p) return;
+
       const descEl = document.getElementById('edit-photo-desc-input');
-      if (p) {
-        if (pendingEditedPhotoData) p.image = pendingEditedPhotoData;
+      const saveBtn = document.getElementById('edit-photo-save-btn');
+      photoUploadBusy = true;
+      if (saveBtn) {
+        saveBtn.disabled = true;
+        saveBtn.textContent = 'Menyimpan...';
+      }
+
+      try {
+        let imageValue = p.image;
+        if (pendingEditedPhotoData.startsWith('data:')) {
+          // Foto dari perangkat: simpan ke tabel D1 terpisah, state hanya menyimpan URL-nya.
+          imageValue = await uploadProductImage(p.id, pendingEditedPhotoData);
+        } else if (pendingEditedPhotoData) {
+          imageValue = pendingEditedPhotoData;
+        }
+
+        p.image = imageValue;
         p.description = (descEl?.value || '').trim();
         saveState();
         renderAll();
-        showToast(`Foto & deskripsi produk ${p.name} berhasil diperbarui!`, 'success');
+        showToast(`Foto & deskripsi produk ${p.name} berhasil disimpan permanen!`, 'success');
+        closeEditPhotoModal();
+      } catch (err) {
+        showToast(err.message || 'Gagal menyimpan foto produk.', 'error');
+      } finally {
+        photoUploadBusy = false;
+        if (saveBtn) {
+          saveBtn.disabled = false;
+          saveBtn.textContent = 'Simpan Perubahan';
+        }
       }
-      closeEditPhotoModal();
     }
 
     function renderConsumerProducts() {

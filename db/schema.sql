@@ -18,3 +18,15 @@ CREATE TABLE IF NOT EXISTS state_history (
 
 CREATE INDEX IF NOT EXISTS idx_state_history_state
   ON state_history(state_id, id DESC);
+
+-- Foto produk disimpan terpisah dari app_state agar payload state tetap kecil.
+-- API /api/product-image juga membuat tabel ini otomatis saat pertama dipakai.
+CREATE TABLE IF NOT EXISTS product_images (
+  product_id TEXT PRIMARY KEY,
+  data       TEXT NOT NULL,
+  mime       TEXT NOT NULL,
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_product_images_updated
+  ON product_images(updated_at DESC);
