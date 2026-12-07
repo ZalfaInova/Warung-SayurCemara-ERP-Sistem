@@ -1215,7 +1215,7 @@
             </svg>
           </div>
           <div>
-            <h3 class="font-editorial text-lg font-bold text-deepGreenSwatch">Login Warung Sayur Cemara</h3>
+            <h3 id="login-modal-title" class="font-editorial text-lg font-bold text-deepGreenSwatch">Login Warung Sayur Cemara</h3>
             <p id="login-modal-subtitle" class="text-[11px] text-stone-500">Pilih akses sebagai Konsumen, Staf, atau Owner</p>
           </div>
         </div>
@@ -3031,7 +3031,66 @@
     // =========================================================================
     // ROLE-BASED ACCESS & LOGIN FLOW (CUST GUEST ENTRY, STAF/OWNER PROTECTED)
     // =========================================================================
+    // =========================================================================
+    // SITE MODE: pemisahan URL konsumen (/) dan ERP staf/owner (/erp)
+    // =========================================================================
+    const SITE_MODE = (() => {
+      const p = (location.pathname || '/').replace(/\/+$/, '').toLowerCase();
+      return p === '/erp' || p === '/erp.html' ? 'erp' : 'konsumen';
+    })();
+    const isErpSite = () => SITE_MODE === 'erp';
+
+    function applySiteMode() {
+      const erp = isErpSite();
+      const tabK = document.getElementById('tab-btn-konsumen');
+      const tabS = document.getElementById('tab-btn-kasir');
+      const tabO = document.getElementById('tab-btn-owner');
+      const roleCustBtn = document.getElementById('auth-role-cust');
+      const roleStafBtn = document.getElementById('auth-role-staf');
+      const roleOwnerBtn = document.getElementById('auth-role-owner');
+      const roleGrid = roleCustBtn ? roleCustBtn.parentElement : null;
+      const authLabel = document.getElementById('top-auth-label');
+      const modalTitle = document.getElementById('login-modal-title');
+      const modalSubtitle = document.getElementById('login-modal-subtitle');
+
+      if (erp) {
+        if (tabK) tabK.remove();
+        if (roleCustBtn) roleCustBtn.remove();
+        if (roleGrid) {
+          roleGrid.classList.remove('grid-cols-3');
+          roleGrid.classList.add('grid-cols-2');
+        }
+        if (authLabel) authLabel.textContent = 'Login Staf / Owner';
+        if (modalTitle) modalTitle.textContent = 'Login ERP Warung Sayur Cemara';
+        if (modalSubtitle) modalSubtitle.textContent = 'Khusus Staf & Owner. Masukkan password untuk mengelola warung.';
+
+        if (state.auth.ownerUnlocked) {
+          applyRoleView('owner');
+        } else if (state.auth.stafUnlocked) {
+          applyRoleView('kasir');
+        } else {
+          ['konsumen', 'kasir', 'owner'].forEach((v) => {
+            const el = document.getElementById(`view-${v}`);
+            if (el) el.classList.add('hidden');
+          });
+          openLoginModal('kasir');
+        }
+        return;
+      }
+
+      if (tabS) tabS.remove();
+      if (tabO) tabO.remove();
+      if (roleStafBtn) roleStafBtn.remove();
+      if (roleOwnerBtn) roleOwnerBtn.remove();
+      if (roleGrid) roleGrid.classList.add('hidden');
+      if (modalTitle) modalTitle.textContent = 'Login Warung Sayur Cemara';
+      if (modalSubtitle) modalSubtitle.textContent = 'Masuk sebagai konsumen untuk memesan sayur segar langsung ke rumah.';
+      applyRoleView('konsumen');
+    }
+
     function requestRoleSwitch(role, pendingAction = null) {
+      if (isErpSite() && role === 'konsumen') return;
+      if (!isErpSite() && role !== 'konsumen') return;
       if (role === 'konsumen') {
         applyRoleView('konsumen');
         return;
@@ -3079,7 +3138,7 @@
         if (authLabel) {
           authLabel.textContent = state.auth.customerLoggedIn
             ? `Halo, ${state.auth.customerName}`
-            : 'Login Konsumen / Staf / Owner';
+            : 'Login Konsumen';
         }
       } else if (role === 'kasir') {
         if (roleLabel) roleLabel.textContent = 'Staf (POS)';
@@ -3093,7 +3152,9 @@
     }
 
     function openLoginModal(targetRole = 'konsumen') {
-      const roleToSelect = targetRole === 'all' ? 'konsumen' : targetRole;
+      let roleToSelect = targetRole === 'all' ? (isErpSite() ? 'kasir' : 'konsumen') : targetRole;
+      if (isErpSite() && roleToSelect === 'konsumen') roleToSelect = 'kasir';
+      if (!isErpSite() && roleToSelect !== 'konsumen') roleToSelect = 'konsumen';
       // Prefill identitas aktif agar konsumen bisa konfirmasi/ganti nomor HP dengan jelas
       const nameEl = document.getElementById('auth-cust-name');
       const phoneEl = document.getElementById('auth-cust-phone');
@@ -3216,7 +3277,7 @@
         state.auth.stafUnlocked = true;
         saveState();
         closeLoginModal();
-        applyRoleView('kasir');
+        applySiteMode();
         showToast('Login Staf (POS) berhasil.', 'success');
         return;
       }
@@ -3229,7 +3290,7 @@
         state.auth.ownerUnlocked = true;
         saveState();
         closeLoginModal();
-        applyRoleView('owner');
+        applySiteMode();
         showToast('Login Owner berhasil.', 'success');
       }
     }
@@ -5425,30 +5486,18 @@
     }
 
     window.addEventListener('DOMContentLoaded', () => {
-      // Check URL parameter ?role=staf or ?role=owner
+      // Mode situs ditentukan dari URL: "/" = konsumen, "/erp" = ERP staf/owner
       const params = new URLSearchParams(window.location.search);
       const urlRole = (params.get('role') || '').toLowerCase();
 
-      const wantsStaf = urlRole === 'staf' || urlRole === 'admin' || urlRole === 'kasir';
-
-      if (wantsStaf) {
-        // Akses cepat via URL tetap perlu password (kecuali sesi ini sudah login).
-        if (state.auth.stafUnlocked) {
-          applyRoleView('kasir');
-        } else {
-          applyRoleView('konsumen');
-          openLoginModal('kasir');
-        }
-      } else if (urlRole === 'owner') {
-        if (state.auth.ownerUnlocked) {
-          applyRoleView('owner');
-        } else {
-          applyRoleView('konsumen');
+      if (isErpSite()) {
+        applySiteMode();
+        if (urlRole === 'owner' && !state.auth.ownerUnlocked && !state.auth.stafUnlocked) {
           openLoginModal('owner');
         }
       } else {
-        // Default: Consumer enters directly without needing login first
-        applyRoleView('konsumen');
+        // URL konsumen selalu tampil sebagai toko; parameter ?role= staf/owner diabaikan.
+        applySiteMode();
       }
 
       // Dismiss animated splash loader smoothly
