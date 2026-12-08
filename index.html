@@ -1046,6 +1046,7 @@
                 <div>
                   <label class="block text-[11px] font-semibold text-stone-700 mb-1">Satuan Input</label>
                   <select id="own-intake-unit" onchange="updateOwnerPricingCalc()" class="w-full rounded-xl border border-borderSoft bg-white px-3 py-2 text-xs"></select>
+                  <input id="own-intake-unit-text" type="text" oninput="updateOwnerPricingCalc()" placeholder="Contoh: ikat, pcs, botol" class="hidden w-full rounded-xl border border-borderSoft bg-white px-3 py-2 text-xs" />
                 </div>
 
                 <div>
@@ -1444,7 +1445,7 @@
       <div class="flex items-center justify-between border-b border-borderSoft pb-3">
         <div>
           <h3 class="font-editorial text-lg font-bold text-deepGreenSwatch">Edit Katalog Produk (Staf)</h3>
-          <p id="edit-photo-prod-name" class="text-xs text-stone-500">Ubah nama, foto, dan deskripsi yang tampil di katalog konsumen</p>
+          <p id="edit-photo-prod-name" class="text-xs text-stone-500">Ubah nama, foto, satuan, dan deskripsi yang tampil di katalog konsumen</p>
         </div>
         <button type="button" onclick="closeEditPhotoModal()" class="p-1.5 rounded-xl hover:bg-surfaceSoft text-stone-500 cursor-pointer">✕</button>
       </div>
@@ -1490,7 +1491,19 @@
         </div>
 
         <div>
-          <label class="block font-semibold text-stone-700 mb-1">4. Deskripsi Produk untuk Katalog</label>
+          <label class="block font-semibold text-stone-700 mb-1">4. Satuan Produk</label>
+          <input
+            type="text"
+            id="edit-photo-unit-input"
+            maxlength="24"
+            placeholder="Contoh: ikat, kg, gram, botol, pcs, pack, bungkus"
+            class="w-full rounded-xl border border-borderSoft bg-surfaceSoft px-3 py-2 text-xs focus:border-leafSwatch focus:bg-white focus:outline-none"
+          />
+          <p class="text-[10px] text-stone-400 mt-1">Satuan ini akan tampil di katalog konsumen &amp; POS (stok, harga, jumlah).</p>
+        </div>
+
+        <div>
+          <label class="block font-semibold text-stone-700 mb-1">5. Deskripsi Produk untuk Katalog</label>
           <textarea
             id="edit-photo-desc-input"
             rows="3"
@@ -2970,6 +2983,34 @@
       return (p.batches || []).reduce((sum, b) => sum + (Number(b.qty) || 0), 0);
     }
 
+    // Perbarui satuan utama beserta label pack yang memakai satuan lama.
+    // Jumlah/isi pack tidak diubah — hanya teks satuan pada labelnya.
+    // Label dinormalisasi dari pola "<jumlah> <satuan> ..." agar tetap sinkron
+    // walaupun satuan sudah pernah diubah sebelumnya.
+    function setProductUnitLabel(p, unit) {
+      if (!p || p.pricingType === 'gram') return;
+      const nextUnit = String(unit || '').trim();
+      if (!nextUnit) return;
+      const oldUnit = String(p.unitLabel || 'pcs').trim();
+      p.unitLabel = nextUnit;
+      if (!Array.isArray(p.packOptions)) return;
+
+      p.packOptions.forEach((pk) => {
+        const raw = String(pk.label || '').trim();
+        if (!raw) return;
+        // Contoh: "3 sachet" → "3 bungkus", "1/4 kg" → "1/4 butir".
+        // Teks tambahan seperti "(1 kg)" sengaja dipertahankan.
+        const unitToken = /^(\s*[\d]+(?:[.,/][\d]+)*\s+)([^\s(]+)(.*)$/.exec(raw);
+        if (unitToken) {
+          pk.label = `${unitToken[1]}${nextUnit}${unitToken[3]}`;
+          return;
+        }
+        // Fallback untuk label tanpa pola jumlah di awal: ganti satuan lama.
+        const escapedOld = oldUnit.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        pk.label = raw.replace(new RegExp(`\\b${escapedOld}\\b`, 'g'), nextUnit);
+      });
+    }
+
     function getEffectiveUnitPrice(p) {
       const base = Number(p.sellPerBase) || 0;
       const disc = Number(p.onSalePct) || 0;
@@ -3419,7 +3460,7 @@
         ? `<button
             type="button"
             onclick="event.stopPropagation(); openEditPhotoModal('${p.id}')"
-            title="Edit nama, foto & deskripsi produk (Staf)"
+            title="Edit nama, foto, satuan & deskripsi produk (Staf)"
             class="absolute bottom-2.5 right-2.5 px-2.5 py-1 rounded-xl bg-black/70 hover:bg-deepGreenSwatch text-white text-[10px] font-bold backdrop-blur-xs transition cursor-pointer flex items-center gap-1"
           >
             <span>✎ Edit</span>
@@ -3510,6 +3551,12 @@
       document.getElementById('edit-photo-preview-img').src = p.image;
       document.getElementById('edit-photo-file-input').value = '';
       document.getElementById('edit-photo-url-input').value = '';
+      const unitEl = document.getElementById('edit-photo-unit-input');
+      if (unitEl) {
+        unitEl.value = p.pricingType === 'gram' ? 'gr' : (p.unitLabel || 'pcs');
+        unitEl.disabled = p.pricingType === 'gram';
+        unitEl.title = p.pricingType === 'gram' ? 'Produk gram menggunakan satuan gram.' : 'Ubah satuan produk (contoh: ikat, pcs, botol, pack, bungkus).';
+      }
       const descEl = document.getElementById('edit-photo-desc-input');
       if (descEl) descEl.value = p.description || '';
       document.getElementById('edit-photo-modal').classList.remove('hidden');
@@ -3608,6 +3655,7 @@
 
       const nameEl = document.getElementById('edit-photo-name-input');
       const descEl = document.getElementById('edit-photo-desc-input');
+      const unitEl = document.getElementById('edit-photo-unit-input');
       const newName = (nameEl?.value || '').trim();
       if (!newName) {
         showToast('Nama produk tidak boleh kosong.', 'error');
@@ -3633,10 +3681,11 @@
 
         p.name = newName;
         p.image = imageValue;
+        setProductUnitLabel(p, unitEl?.value);
         p.description = (descEl?.value || '').trim();
         saveState();
         renderAll();
-        showToast(`Nama, foto & deskripsi produk ${p.name} berhasil disimpan permanen!`, 'success');
+        showToast(`Nama, foto, satuan & deskripsi produk ${p.name} berhasil disimpan permanen!`, 'success');
         closeEditPhotoModal();
       } catch (err) {
         showToast(err.message || 'Gagal menyimpan produk.', 'error');
@@ -5393,24 +5442,38 @@
       const prodId = document.getElementById('own-prod-select')?.value;
       const p = state.products.find((item) => item.id === prodId);
       const unitSelect = document.getElementById('own-intake-unit');
+      const unitText = document.getElementById('own-intake-unit-text');
       const marginInput = document.getElementById('own-margin-pct');
       if (!p || !unitSelect) return;
 
       if (marginInput) marginInput.value = p.marginPct;
       if (p.pricingType === 'gram') {
+        unitSelect.classList.remove('hidden');
+        if (unitText) { unitText.classList.add('hidden'); unitText.value = ''; }
         unitSelect.innerHTML = `<option value="kg">Kilogram (kg)</option><option value="gr">Gram (gr)</option>`;
         document.getElementById('own-pack-size').value = 1000;
       } else {
-        unitSelect.innerHTML = `<option value="pcs">Pcs / Pack</option>`;
+        // Produk non-gram: satuan bisa diketik manual (ikat, pcs, botol, pack, bungkus, dll.)
+        unitSelect.classList.add('hidden');
+        unitSelect.innerHTML = `<option value="pcs">pcs</option>`;
+        if (unitText) {
+          unitText.classList.remove('hidden');
+          unitText.value = p.unitLabel || 'pcs';
+        }
         document.getElementById('own-pack-size').value = 1;
       }
       updateOwnerPricingCalc();
     }
 
+    function getOwnerIntakeUnitValue(p) {
+      if (p && p.pricingType === 'gram') return document.getElementById('own-intake-unit')?.value || 'gr';
+      return (document.getElementById('own-intake-unit-text')?.value || '').trim() || p?.unitLabel || 'pcs';
+    }
+
     function updateOwnerPricingCalc() {
       const prodId = document.getElementById('own-prod-select')?.value;
       const p = state.products.find((item) => item.id === prodId);
-      const unit = document.getElementById('own-intake-unit')?.value;
+      const unit = getOwnerIntakeUnitValue(p);
       const qty = Number(document.getElementById('own-intake-qty')?.value || 0);
       const conv = Number(document.getElementById('own-pack-size')?.value || 1);
       const margin = Number(document.getElementById('own-margin-pct')?.value || 0);
@@ -5421,18 +5484,19 @@
       const baseUnits = unit === 'kg' ? qty * (conv || 1000) : qty;
       const costPerBase = totalCost / baseUnits;
       const sellPerBase = Math.round(costPerBase * (1 + margin / 100));
+      const unitLabel = p.pricingType === 'gram' ? '100gr' : unit;
 
       displayEl.textContent =
         p.pricingType === 'gram'
           ? `${formatRp(sellPerBase * 100)} / 100gr`
-          : `${formatRp(sellPerBase)} / ${p.unitLabel || 'pcs'}`;
+          : `${formatRp(sellPerBase)} / ${unitLabel}`;
     }
 
     function handleOwnerIntakeAndPricing(e) {
       e.preventDefault();
       const prodId = document.getElementById('own-prod-select')?.value;
       const p = state.products.find((item) => item.id === prodId);
-      const unit = document.getElementById('own-intake-unit')?.value;
+      const unit = getOwnerIntakeUnitValue(p);
       const qty = Number(document.getElementById('own-intake-qty')?.value || 0);
       const conv = Number(document.getElementById('own-pack-size')?.value || 1);
       const margin = Number(document.getElementById('own-margin-pct')?.value || 0);
@@ -5443,6 +5507,9 @@
       p.costPerBase = Math.round(totalCost / addedBaseUnits);
       p.marginPct = margin;
       p.sellPerBase = Math.round(p.costPerBase * (1 + margin / 100));
+      if (p.pricingType !== 'gram' && unit) {
+        setProductUnitLabel(p, unit);
+      }
       p.batches.push({ id: `B-${Date.now()}`, date: '2026-11-25', qty: addedBaseUnits });
       state.cashLedger.push({ id: `CSH-${Date.now()}`, type: 'OUT', label: `Restock ${p.name}`, amount: totalCost });
 
