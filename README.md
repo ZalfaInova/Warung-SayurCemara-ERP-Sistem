@@ -1,5 +1,24 @@
 # Warung-SayurCemara-ERP-Sistem
 
+## Akses Live
+
+Satu aplikasi, dua pintu masuk yang berbagi data yang sama (perubahan dari Staf/Owner langsung tampil di situs konsumen).
+
+| Akses | URL | Keterangan |
+| --- | --- | --- |
+| **Konsumen** | https://warung-sayurcemara.pages.dev/ | Toko online: katalog, keranjang, pesanan, dan self pick-up |
+| **ERP Staf (POS)** | https://warung-sayurcemara.pages.dev/erp | Kasir/POS, katalog, stok, dan transaksi |
+| **ERP Owner** | https://warung-sayurcemara.pages.dev/erp | Dashboard laba rugi, analitik, dan pengaturan warung |
+
+**Password login ERP:**
+
+| Peran | Password |
+| --- | --- |
+| **Staf** | `staf123` |
+| **Owner** | `owner123` |
+
+> Password di atas adalah nilai default/demo. Nilai sebenarnya dibaca dari `state.passwords` (Cloudflare D1) dan bisa diubah dari dashboard Owner/Staf. Login konsumen tidak memakai password—cukup nama dan nomor HP.
+
 ## Profil Mitra
 
 * **Nama Mitra:** Warung Sayur Cemara
@@ -49,7 +68,8 @@ Berdasarkan hasil observasi dan wawancara singkat dengan pihak Warung Sayur Cema
 
 ## Auto-Deploy & Kolaborasi Tim
 
-**Situs produksi:** https://warung-sayurcemara.pages.dev
+**Situs produksi (konsumen):** https://warung-sayurcemara.pages.dev/
+**Situs produksi (ERP Staf/Owner):** https://warung-sayurcemara.pages.dev/erp
 **Repository:** https://github.com/ZalfaInova/Warung-SayurCemara-ERP-Sistem
 **Branch produksi:** `main`
 
