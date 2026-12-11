@@ -747,7 +747,7 @@
             onclick="processPosCheckout()"
             class="w-full py-3 rounded-2xl bg-deepGreenSwatch hover:bg-leafSwatch text-white text-sm font-bold shadow-sm transition cursor-pointer"
           >
-            Bayar & Terbitkan Struk
+            Konfirmasi Pembayaran
           </button>
         </div>
       </div>
@@ -1149,8 +1149,40 @@
             <div>
               <h1 class="font-editorial text-2xl sm:text-3xl font-bold text-deepGreenSwatch">Pengaturan Akses & Password</h1>
               <p class="text-xs text-stone-500">
-                Kustomisasi kata sandi Staf (POS) dan Owner. Kata sandi tidak lagi ditampilkan di halaman login.
+                Kustomisasi QRIS toko dan kata sandi Staf (POS) / Owner.
               </p>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-borderSoft p-5 space-y-4 max-w-xl">
+              <div>
+                <h2 class="font-bold text-deepGreenSwatch text-sm">QRIS Warung (Checkout Konsumen)</h2>
+                <p class="text-[11px] text-stone-500 mt-0.5">QRIS ini tampil di checkout belanja online konsumen. Hanya Owner yang bisa mengubah.</p>
+              </div>
+
+              <div class="flex items-start gap-4">
+                <div class="w-36 h-36 rounded-2xl border border-borderSoft bg-surfaceSoft flex items-center justify-center overflow-hidden shrink-0">
+                  <img id="owner-qris-preview" src="" alt="Preview QRIS Warung" class="w-full h-full object-contain bg-white hidden" />
+                  <div id="owner-qris-empty" class="text-center px-3 text-[11px] text-stone-400 leading-relaxed">
+                    Belum ada QRIS.<br/>Upload gambar QRIS toko.
+                  </div>
+                </div>
+                <div class="flex-1 space-y-2 text-xs">
+                  <label class="block font-semibold text-stone-700">Upload / Ganti QRIS</label>
+                  <input
+                    type="file"
+                    id="owner-qris-file-input"
+                    accept="image/*"
+                    onchange="handleOwnerQrisFileSelect(event)"
+                    class="block w-full text-xs text-stone-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-lemonSwatch file:text-deepGreenSwatch cursor-pointer"
+                  />
+                  <p class="text-[10px] text-stone-400">Gunakan gambar QRIS asli dari aplikasi merchant/bank. Foto otomatis dikompres & disimpan, jadi tetap ada setelah refresh.</p>
+                  <div class="flex flex-wrap gap-2 pt-1">
+                    <button type="button" id="owner-qris-save-btn" onclick="saveOwnerQrisImage()" class="px-3 py-2 rounded-xl bg-deepGreenSwatch hover:bg-leafSwatch text-white text-xs font-bold transition cursor-pointer">Simpan QRIS</button>
+                    <button type="button" onclick="removeOwnerQrisImage()" class="px-3 py-2 rounded-xl border border-borderSoft bg-white hover:bg-surfaceSoft text-stone-700 text-xs font-bold transition cursor-pointer">Hapus QRIS</button>
+                  </div>
+                  <p id="owner-qris-status" class="text-[10px] text-stone-500"></p>
+                </div>
+              </div>
             </div>
 
             <div class="bg-white rounded-2xl border border-borderSoft p-5 space-y-4 max-w-xl">
@@ -1317,33 +1349,22 @@
             <span class="text-[11px] px-2.5 py-0.5 rounded-full bg-lemonSwatch text-deepGreenSwatch font-bold">QRIS Warung</span>
           </div>
 
-          <div class="flex items-center gap-4 bg-surfaceSoft p-3 rounded-2xl border border-borderSoft/70">
-            <div class="w-24 h-24 bg-white p-1.5 rounded-xl border border-borderSoft shrink-0 flex flex-col items-center justify-center">
-              <svg class="w-16 h-16 text-deepGreenSwatch" viewBox="0 0 64 64" fill="currentColor">
-                <rect x="4" y="4" width="18" height="18" rx="2" fill="none" stroke="currentColor" stroke-width="4" />
-                <rect x="9" y="9" width="8" height="8" />
-                <rect x="42" y="4" width="18" height="18" rx="2" fill="none" stroke="currentColor" stroke-width="4" />
-                <rect x="47" y="9" width="8" height="8" />
-                <rect x="4" y="42" width="18" height="18" rx="2" fill="none" stroke="currentColor" stroke-width="4" />
-                <rect x="9" y="47" width="8" height="8" />
-                <rect x="28" y="6" width="5" height="5" />
-                <rect x="28" y="15" width="5" height="9" />
-                <rect x="6" y="28" width="12" height="5" />
-                <rect x="24" y="28" width="14" height="5" />
-                <rect x="44" y="28" width="6" height="10" />
-                <rect x="28" y="40" width="6" height="12" />
-                <rect x="42" y="44" width="16" height="14" />
-              </svg>
-              <span class="text-[7px] font-tabular font-bold text-stone-500">QRIS CEMARA</span>
+          <div class="flex items-start gap-4 bg-surfaceSoft p-3 rounded-2xl border border-borderSoft/70">
+            <div class="w-36 h-36 bg-white p-1.5 rounded-xl border border-borderSoft shrink-0 flex items-center justify-center overflow-hidden">
+              <img id="consumer-qris-image" src="" alt="QRIS Warung Sayur Cemara" class="w-full h-full object-contain hidden" />
+              <div id="consumer-qris-empty" class="text-center px-2 text-[10px] text-stone-500 leading-relaxed">
+                QRIS belum tersedia.<br/><span class="font-semibold">Hubungi kasir.</span>
+              </div>
             </div>
-            <div class="text-xs text-stone-600 space-y-1">
+            <div class="text-xs text-stone-600 space-y-1.5">
               <div class="font-bold text-stone-900">Scan QRIS Milik Warung</div>
-              <p>Bayar sesuai total lalu unggah bukti bayar agar struk digital terbit langsung (berlaku 90 hari).</p>
+              <p>Scan QRIS ini, bayar sesuai <strong>total belanja</strong>, lalu unggah screenshot bukti pembayaran yang menampilkan status <strong>Berhasil</strong>.</p>
+              <p class="text-[10px] text-stone-500">Pesanan diproses setelah staf memverifikasi bukti bayar.</p>
             </div>
           </div>
 
           <div>
-            <label class="block text-xs font-semibold text-stone-700 mb-1">Unggah Bukti Pembayaran</label>
+            <label class="block text-xs font-semibold text-stone-700 mb-1">Unggah Bukti Pembayaran (Screenshot)</label>
             <input
               type="file"
               id="qris-proof-file"
@@ -1351,10 +1372,18 @@
               onchange="handleQrisFileSelect(event)"
               class="block w-full text-xs text-stone-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-lemonSwatch file:text-deepGreenSwatch cursor-pointer"
             />
-            <div id="qris-proof-preview" class="mt-2 hidden items-center gap-2 text-xs text-deepGreenSwatch bg-lemonSwatch/40 px-3 py-1.5 rounded-xl">
-              <span class="font-bold">✓</span>
-              <span id="qris-proof-filename" class="font-tabular truncate"></span>
+            <p class="mt-1 text-[10px] text-stone-500">Wajib screenshot bukti transfer/QRIS: tampilkan <strong>Berhasil</strong>, nominal, dan waktu transaksi.</p>
+            <div id="qris-proof-preview" class="mt-2 hidden items-start gap-3 text-xs text-deepGreenSwatch bg-lemonSwatch/30 border border-lemonSwatch/70 px-3 py-2 rounded-xl">
+              <img id="qris-proof-thumb" src="" alt="Preview bukti" class="w-14 h-14 rounded-lg object-cover border border-borderSoft bg-white hidden" />
+              <div class="min-w-0 flex-1">
+                <div class="font-bold">✓ Bukti siap dikirim</div>
+                <div id="qris-proof-filename" class="font-tabular truncate text-stone-600"></div>
+              </div>
             </div>
+            <label class="mt-2 flex items-start gap-2 text-[11px] text-stone-600 cursor-pointer select-none">
+              <input type="checkbox" id="qris-proof-confirm" class="mt-0.5 rounded border-borderSoft text-deepGreenSwatch focus:ring-leafSwatch" />
+              <span>Saya sudah membayar sesuai total dan mengunggah bukti pembayaran yang benar.</span>
+            </label>
           </div>
         </div>
       </div>
@@ -1426,11 +1455,27 @@
 
       <div class="pt-1 flex items-center gap-2.5">
         <button type="button" onclick="window.print()" class="flex-1 py-2.5 rounded-xl border border-stone-300 hover:bg-stone-50 text-xs font-bold text-stone-800 cursor-pointer">
-          Cetak Struk
+          Cetak / Simpan PDF
         </button>
         <button type="button" onclick="closeReceiptModal()" class="flex-1 py-2.5 rounded-xl bg-deepGreenSwatch hover:bg-leafSwatch text-white text-xs font-bold cursor-pointer">
           Selesai
         </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Payment Proof Viewer Modal -->
+  <div id="proof-modal" class="hidden fixed inset-0 z-[90] bg-black/70 flex items-center justify-center p-4" onclick="if(event.target === this) closePaymentProof()">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-4 border border-borderSoft shadow-2xl space-y-3">
+      <div class="flex items-center justify-between gap-3">
+        <div>
+          <h3 class="font-editorial text-lg font-bold text-deepGreenSwatch">Bukti Pembayaran</h3>
+          <p id="proof-modal-meta" class="text-xs text-stone-500"></p>
+        </div>
+        <button type="button" onclick="closePaymentProof()" class="p-1.5 rounded-xl hover:bg-surfaceSoft text-stone-500 cursor-pointer">✕</button>
+      </div>
+      <div class="rounded-xl border border-borderSoft bg-surfaceSoft overflow-hidden max-h-[70vh] flex items-center justify-center">
+        <img id="proof-modal-img" src="" alt="Bukti pembayaran" class="max-w-full max-h-[70vh] object-contain" />
       </div>
     </div>
   </div>
@@ -1665,7 +1710,9 @@
         ownerSection: 'ringkasan',
         posPayment: 'Tunai',
         passwords: { staf: 'staf123', owner: 'owner123' },
+        storeQrisImage: '',
         qrisProofName: '',
+        qrisProofDataUrl: '',
         uploadedQuickPhoto: '',
         auth: {
           customerLoggedIn: false,
@@ -2774,6 +2821,7 @@
       const localCart = state.cart;
       const localCartsByPhone = state.cartsByPhone;
       const localQrisProof = state.qrisProofName;
+      const localQrisProofDataUrl = state.qrisProofDataUrl;
       const init = createInitialState();
       state = {
         ...init,
@@ -2786,6 +2834,7 @@
       state.cart = Array.isArray(localCart) ? localCart : [];
       state.cartsByPhone = localCartsByPhone || {};
       state.qrisProofName = localQrisProof || '';
+      state.qrisProofDataUrl = localQrisProofDataUrl || '';
       try {
         localStorage.setItem('warung_cemara_v3_state', JSON.stringify(state));
       } catch (e) {
@@ -2808,6 +2857,7 @@
         delete payload.cart;
         delete payload.cartsByPhone;
         delete payload.qrisProofName;
+        delete payload.qrisProofDataUrl;
         const res = await fetch('/api/state', {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
@@ -2963,10 +3013,17 @@
     function clearActiveCartMemory() {
       state.cart = [];
       state.qrisProofName = '';
+      state.qrisProofDataUrl = '';
       const preview = document.getElementById('qris-proof-preview');
-      if (preview) preview.classList.add('hidden');
+      const img = document.getElementById('qris-proof-thumb');
+      const nameEl = document.getElementById('qris-proof-filename');
+      if (preview) { preview.classList.add('hidden'); preview.classList.remove('flex'); }
+      if (img) { img.src = ''; img.classList.add('hidden'); }
+      if (nameEl) nameEl.textContent = '';
       const fileInput = document.getElementById('qris-proof-file');
       if (fileInput) fileInput.value = '';
+      const confirmEl = document.getElementById('qris-proof-confirm');
+      if (confirmEl) confirmEl.checked = false;
     }
 
     function syncConsumerCartUI() {
@@ -3795,6 +3852,7 @@
         return;
       }
       renderConsumerCartItems();
+      renderConsumerCheckoutQris();
       document.getElementById('cart-modal').classList.remove('hidden');
     }
 
@@ -3854,20 +3912,54 @@
       renderConsumerCartItems();
     }
 
-    function handleQrisFileSelect(e) {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      state.qrisProofName = file.name;
-      const preview = document.getElementById('qris-proof-preview');
-      const nameEl = document.getElementById('qris-proof-filename');
-      if (nameEl) nameEl.textContent = file.name;
-      if (preview) {
-        preview.classList.remove('hidden');
-        preview.classList.add('flex');
+    function renderConsumerCheckoutQris() {
+      const img = document.getElementById('consumer-qris-image');
+      const empty = document.getElementById('consumer-qris-empty');
+      if (!img || !empty) return;
+      const src = state.storeQrisImage || '';
+      if (src) {
+        img.src = src;
+        img.classList.remove('hidden');
+        empty.classList.add('hidden');
+      } else {
+        img.removeAttribute('src');
+        img.classList.add('hidden');
+        empty.classList.remove('hidden');
       }
     }
 
-    function submitConsumerOrder() {
+    async function handleQrisFileSelect(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      if (!file.type.startsWith('image/')) {
+        showToast('Bukti pembayaran harus berupa gambar/screenshot.', 'error');
+        e.target.value = '';
+        return;
+      }
+      if (file.size < 8 * 1024) {
+        showToast('File terlalu kecil. Upload screenshot bukti pembayaran yang jelas.', 'error');
+        e.target.value = '';
+        return;
+      }
+      try {
+        const dataUrl = await compressImageFile(file, 1200, 0.78);
+        state.qrisProofName = file.name;
+        state.qrisProofDataUrl = dataUrl;
+        const preview = document.getElementById('qris-proof-preview');
+        const nameEl = document.getElementById('qris-proof-filename');
+        const thumb = document.getElementById('qris-proof-thumb');
+        if (nameEl) nameEl.textContent = file.name;
+        if (thumb) { thumb.src = dataUrl; thumb.classList.remove('hidden'); }
+        if (preview) { preview.classList.remove('hidden'); preview.classList.add('flex'); }
+      } catch (err) {
+        console.error(err);
+        state.qrisProofName = '';
+        state.qrisProofDataUrl = '';
+        showToast('Gagal membaca bukti pembayaran. Coba screenshot ulang.', 'error');
+      }
+    }
+
+    async function submitConsumerOrder() {
       if (!state.auth.customerLoggedIn) {
         state.auth.pendingAction = 'checkout';
         openLoginModal('konsumen');
@@ -3877,70 +3969,101 @@
         showToast('Keranjang masih kosong.', 'error');
         return;
       }
-      if (!state.qrisProofName) {
-        showToast('Silakan unggah bukti pembayaran QRIS terlebih dahulu.', 'error');
+      if (!state.storeQrisImage) {
+        showToast('QRIS belum tersedia. Hubungi kasir/owner untuk mengaktifkan QRIS.', 'error');
+        return;
+      }
+      if (!state.qrisProofName || !state.qrisProofDataUrl) {
+        showToast('Silakan unggah screenshot bukti pembayaran QRIS terlebih dahulu.', 'error');
+        return;
+      }
+      const proofConfirmed = document.getElementById('qris-proof-confirm')?.checked;
+      if (!proofConfirmed) {
+        showToast('Centang konfirmasi bahwa bukti pembayaran yang diunggah sudah benar.', 'error');
         return;
       }
 
-      const delivery = 'Ambil Sendiri di Toko';
-      const timeslot = document.getElementById('checkout-timeslot')?.value || 'Hari ini · 08:00 – 10:00 WIB';
+      const submitBtn = document.querySelector('#cart-modal button[onclick="submitConsumerOrder()"]');
+      if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = 'Mengirim pesanan...'; }
 
-      let total = 0;
-      const orderItems = state.cart.map((c) => {
-        const p = state.products.find((prod) => prod.id === c.productId);
-        const normalPrice = Number(p.sellPerBase) || 0;
-        const unitPrice = getEffectiveUnitPrice(p);
-        const sub = Math.round(unitPrice * c.qty);
-        const discAmount = Math.max(0, Math.round((normalPrice - unitPrice) * c.qty));
-        total += sub;
-        return {
-          productId: p.id,
-          name: p.name,
-          qty: c.qty,
-          unit: p.pricingType === 'gram' ? 'gr' : p.unitLabel || 'pcs',
-          normalPrice,
-          price: unitPrice,
-          discAmount,
-          subtotal: sub,
+      try {
+        const delivery = 'Ambil Sendiri di Toko';
+        const timeslot = document.getElementById('checkout-timeslot')?.value || 'Hari ini · 08:00 – 10:00 WIB';
+
+        let total = 0;
+        const orderItems = state.cart.map((c) => {
+          const p = state.products.find((prod) => prod.id === c.productId);
+          const normalPrice = Number(p.sellPerBase) || 0;
+          const unitPrice = getEffectiveUnitPrice(p);
+          const sub = Math.round(unitPrice * c.qty);
+          const discAmount = Math.max(0, Math.round((normalPrice - unitPrice) * c.qty));
+          total += sub;
+          return {
+            productId: p.id,
+            name: p.name,
+            qty: c.qty,
+            unit: p.pricingType === 'gram' ? 'gr' : p.unitLabel || 'pcs',
+            normalPrice,
+            price: unitPrice,
+            discAmount,
+            subtotal: sub,
+          };
+        });
+
+        const txId = generateTransactionId();
+        let proofUrl = '';
+        try {
+          proofUrl = await uploadProductImage(`proof_${txId}`, state.qrisProofDataUrl);
+        } catch (uploadErr) {
+          console.error('Proof upload failed:', uploadErr);
+          showToast('Gagal mengunggah bukti pembayaran. Coba lagi.', 'error');
+          return;
+        }
+
+        const newOrder = {
+          id: txId,
+          date: getFormattedDateTime(),
+          customerName: state.auth.customerName || 'Pelanggan Online',
+          customerPhone: state.auth.customerPhone || '',
+          orderType: 'online',
+          channel: 'Online',
+          delivery,
+          timeslot,
+          address: '',
+          payment: 'QRIS',
+          proofFile: state.qrisProofName,
+          proofUrl,
+          status: 'Menunggu Verifikasi',
+          validDays: 90,
+          total,
+          items: orderItems,
         };
-      });
 
-      const txId = generateTransactionId();
-      const newOrder = {
-        id: txId,
-        date: getFormattedDateTime(),
-        customerName: state.auth.customerName || 'Pelanggan Online',
-        customerPhone: state.auth.customerPhone || '',
-        orderType: 'online',
-        channel: 'Online',
-        delivery,
-        timeslot,
-        address: '',
-        payment: 'QRIS',
-        proofFile: state.qrisProofName,
-        status: 'Menunggu Verifikasi',
-        validDays: 90,
-        total,
-        items: orderItems,
-      };
+        state.orders.unshift(newOrder);
+        // Keranjang nomor HP ini dikosongkan setelah pesanan terkirim
+        state.cart = [];
+        if (state.auth.customerPhone) delete state.cartsByPhone[state.auth.customerPhone];
+        state.qrisProofName = '';
+        state.qrisProofDataUrl = '';
+        const preview = document.getElementById('qris-proof-preview');
+        const thumb = document.getElementById('qris-proof-thumb');
+        if (preview) { preview.classList.add('hidden'); preview.classList.remove('flex'); }
+        if (thumb) { thumb.src = ''; thumb.classList.add('hidden'); }
+        const qrisInput = document.getElementById('qris-proof-file');
+        if (qrisInput) qrisInput.value = '';
+        const confirmEl = document.getElementById('qris-proof-confirm');
+        if (confirmEl) confirmEl.checked = false;
+        saveState();
+        syncConsumerCartUI();
+        closeCartDrawer();
+        renderAll();
 
-      state.orders.unshift(newOrder);
-      // Keranjang nomor HP ini dikosongkan setelah pesanan terkirim
-      state.cart = [];
-      if (state.auth.customerPhone) delete state.cartsByPhone[state.auth.customerPhone];
-      state.qrisProofName = '';
-      const preview = document.getElementById('qris-proof-preview');
-      if (preview) preview.classList.add('hidden');
-      const qrisInput = document.getElementById('qris-proof-file');
-      if (qrisInput) qrisInput.value = '';
-      saveState();
-      syncConsumerCartUI();
-      closeCartDrawer();
-      renderAll();
-
-      // Immediately display Alfamart-style Digital Receipt to Consumer
-      openReceiptModal(newOrder.id);
-      showToast(`Pesanan ${newOrder.id} terkirim! Struk digital berlaku 90 hari.`, 'success');
+        // Immediately display Alfamart-style Digital Receipt to Consumer
+        openReceiptModal(newOrder.id);
+        showToast(`Pesanan ${newOrder.id} terkirim! Struk digital berlaku 90 hari.`, 'success');
+      } finally {
+        if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = 'Kirim Pesanan & Bukti Bayar'; }
+      }
     }
 
     // Product Detail Modal
@@ -4267,6 +4390,26 @@
       document.getElementById('receipt-modal').classList.add('hidden');
     }
 
+    function openPaymentProof(orderId) {
+      const ord = state.orders.find((o) => o.id === orderId);
+      if (!ord || !ord.proofUrl) {
+        showToast('Bukti pembayaran tidak tersedia.', 'error');
+        return;
+      }
+      const img = document.getElementById('proof-modal-img');
+      const meta = document.getElementById('proof-modal-meta');
+      if (img) img.src = ord.proofUrl;
+      if (meta) meta.textContent = `${ord.id} · ${formatRp(ord.total)} · ${ord.customerName || 'Pelanggan'}`;
+      document.getElementById('proof-modal').classList.remove('hidden');
+    }
+
+    function closePaymentProof() {
+      const modal = document.getElementById('proof-modal');
+      const img = document.getElementById('proof-modal-img');
+      if (modal) modal.classList.add('hidden');
+      if (img) img.removeAttribute('src');
+    }
+
     // =========================================================================
     // STAF (POS) WORKSPACE: POS, PESANAN MASUK, BARCODE KEMASAN, BAYAR & ON SALE
     // =========================================================================
@@ -4552,9 +4695,13 @@
                 .map(
                   (ord) => `
                 <div class="p-3.5 rounded-2xl border border-borderSoft bg-surfaceSoft flex flex-wrap items-center justify-between gap-3 text-xs">
-                  <div>
+                  <div class="space-y-1">
                     <div class="font-bold text-deepGreenSwatch font-tabular">${ord.id}</div>
-                    <div class="text-stone-600">Total: <strong>${formatRp(ord.total)}</strong> · Bukti: <span class="font-tabular">${ord.proofFile}</span></div>
+                    <div class="text-stone-600">Total: <strong>${formatRp(ord.total)}</strong> · ${ord.customerName || 'Pelanggan'}</div>
+                    <div class="text-stone-500">Bukti: <span class="font-tabular">${ord.proofFile || '-'}</span></div>
+                    ${ord.proofUrl
+                      ? `<button type="button" onclick="openPaymentProof('${ord.id}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-borderSoft text-deepGreenSwatch font-semibold hover:bg-lemonSwatch/30 cursor-pointer">Lihat Bukti</button>`
+                      : `<span class="text-[10px] text-amber-700">Bukti gambar belum tersimpan (pesanan lama).</span>`}
                   </div>
                   <button type="button" onclick="verifyOnlineOrder('${ord.id}')" class="px-3.5 py-2 rounded-xl bg-deepGreenSwatch hover:bg-leafSwatch text-white font-bold cursor-pointer">
                     Konfirmasi Lunas
@@ -4761,9 +4908,7 @@
       state.posCart = [];
       saveState();
       renderAll();
-      // Tampilkan struk offline (struktur & tampilan tetap sama seperti sebelumnya)
-      openReceiptModal(order.id);
-      showToast(`Transaksi ${order.id} tersimpan ke Riwayat Transaksi Owner!`, 'success');
+      showToast(`Pembayaran ${order.id} berhasil dikonfirmasi & tersimpan ke Riwayat Transaksi.`, 'success');
     }
 
     function handleQuickScanLookup() {
@@ -4886,6 +5031,93 @@
         renderKasirWorkspace();
         showToast(`Barcode ${code} ditambahkan ke ${prod.name}.`, 'success');
       }
+    }
+
+    // ==================== QRIS TOKO (OWNER SETTING) ====================
+    let pendingOwnerQrisDataUrl = '';
+
+    function renderOwnerQrisSetting() {
+      const img = document.getElementById('owner-qris-preview');
+      const empty = document.getElementById('owner-qris-empty');
+      const status = document.getElementById('owner-qris-status');
+      const src = pendingOwnerQrisDataUrl || state.storeQrisImage || '';
+      if (img && empty) {
+        if (src) {
+          img.src = src;
+          img.classList.remove('hidden');
+          empty.classList.add('hidden');
+        } else {
+          img.removeAttribute('src');
+          img.classList.add('hidden');
+          empty.classList.remove('hidden');
+        }
+      }
+      if (status) {
+        status.textContent = state.storeQrisImage
+          ? 'QRIS aktif tersimpan. Konsumen akan melihat QRIS ini di checkout online.'
+          : 'Belum ada QRIS aktif. Checkout online akan menampilkan pesan QRIS belum tersedia.';
+      }
+    }
+
+    async function handleOwnerQrisFileSelect(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      if (!file.type.startsWith('image/')) {
+        showToast('File QRIS harus berupa gambar.', 'error');
+        return;
+      }
+      try {
+        pendingOwnerQrisDataUrl = await compressImageFile(file, 900, 0.82);
+        renderOwnerQrisSetting();
+        showToast('Preview QRIS siap. Klik "Simpan QRIS" untuk menerapkan.', 'info');
+      } catch (err) {
+        console.error(err);
+        showToast('Gagal membaca gambar QRIS.', 'error');
+      }
+    }
+
+    async function saveOwnerQrisImage() {
+      if (!pendingOwnerQrisDataUrl) {
+        showToast('Pilih gambar QRIS terlebih dahulu.', 'error');
+        return;
+      }
+      const btn = document.getElementById('owner-qris-save-btn');
+      if (btn) { btn.disabled = true; btn.textContent = 'Menyimpan...'; }
+      try {
+        const url = await uploadProductImage('__store_qris__', pendingOwnerQrisDataUrl);
+        state.storeQrisImage = url;
+        pendingOwnerQrisDataUrl = '';
+        const input = document.getElementById('owner-qris-file-input');
+        if (input) input.value = '';
+        saveState();
+        renderOwnerQrisSetting();
+        renderConsumerCheckoutQris();
+        showToast('QRIS warung berhasil disimpan dan ditampilkan ke checkout konsumen.', 'success');
+      } catch (err) {
+        console.error(err);
+        showToast(err.message || 'Gagal menyimpan QRIS.', 'error');
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = 'Simpan QRIS'; }
+      }
+    }
+
+    async function removeOwnerQrisImage() {
+      if (!state.storeQrisImage && !pendingOwnerQrisDataUrl) {
+        showToast('Belum ada QRIS yang disimpan.', 'info');
+        return;
+      }
+      if (!confirm('Hapus QRIS warung dari checkout konsumen?')) return;
+      try {
+        await fetch('/api/product-image?id=' + encodeURIComponent('__store_qris__'), { method: 'DELETE' });
+      } catch (e) { console.warn('Delete QRIS image failed:', e); }
+      state.storeQrisImage = '';
+      pendingOwnerQrisDataUrl = '';
+      const input = document.getElementById('owner-qris-file-input');
+      if (input) input.value = '';
+      saveState();
+      renderOwnerQrisSetting();
+      renderConsumerCheckoutQris();
+      showToast('QRIS warung dihapus. Checkout konsumen akan menampilkan pesan QRIS belum tersedia.', 'success');
     }
 
     function verifyOnlineOrder(orderId) {
@@ -5548,8 +5780,10 @@
       renderConsumerCategories();
       renderConsumerProducts();
       updateConsumerCartBadges();
+      renderConsumerCheckoutQris();
       renderKasirWorkspace();
       renderOwnerDashboard();
+      renderOwnerQrisSetting();
     }
 
     window.addEventListener('DOMContentLoaded', () => {
